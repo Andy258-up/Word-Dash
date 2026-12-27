@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="单词逃亡">
+<meta name="application-name" content="单词逃亡">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="单词逃亡 —— 英语单词闯关小游戏，边跑边背单词。">
+<title>单词逃亡</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="shortcut icon" href="icons/favicon-32.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0b1020;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #game { display:block; width:100%; height:100%; touch-action:none; }
+  #ui { position:fixed; inset:0; pointer-events:none; z-index:10; }
+  .hud { display:flex; justify-content:space-between; align-items:flex-start;
+         padding: calc(10px + env(safe-area-inset-top)) 14px 0 14px; }
+  .score-row { display:flex; align-items:center; gap:10px; }
+  .hud-left .score { font-size:34px; font-weight:800; color:#fff; line-height:1;
+                     text-shadow:0 2px 8px rgba(0,0,0,.55); letter-spacing:-1px; }
+  .hud-left .score small { font-size:14px; font-weight:600; color:#9fc4f0; margin-left:2px; }
+  .hud-left .stats { margin-top:5px; font-size:13px; font-weight:700; color:#fff;
+                     display:flex; gap:9px; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+  .hud-left .stats b { font-size:15px; }
+  .hud-right { text-align:right; }
+  .hud-right .lv { font-size:15px; font-weight:800; color:#ffe066;
+                   text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  .hud-right .prog { font-size:12px; font-weight:700; color:#cfe4ff; margin-top:2px;
+                     text-shadow:0 1px 3px rgba(0,0,0,.6); }
+  .hud-right .combo { font-size:16px; font-weight:800; color:#ffb86b; margin-top:3px;
+                      text-shadow:0 2px 6px rgba(0,0,0,.55); }
+  .hud-right .best { font-size:11px; color:#9fb8d6; font-weight:600; margin-top:1px;
+                     text-shadow:0 1px 3px rgba(0,0,0,.6); }
+  .pause-btn { display:none; width:36px; height:36px; border-radius:50%;
+               background:rgba(20,40,70,.55); border:1.5px solid rgba(140,200,255,.4);
+               color:#dceaff; font-size:15px; pointer-events:auto; cursor:pointer;
+               align-items:center; justify-content:center; }
+  .pause-btn.on { display:flex; }
+  .pause-btn:active { transform:scale(.92); }
+  .wordbox { margin-top: 6px; text-align:center; }
+  .word { display:inline-block; padding: 7px 26px; border-radius: 999px;
+          background: rgba(8,18,40,.62); backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          border: 1.5px solid rgba(120,190,255,.45);
+          font-size: 27px; font-weight: 800; color:#eaf4ff;
+          letter-spacing: 1.5px; text-shadow: 0 0 18px rgba(90,180,255,.65); }
+  .word.boom { animation: pop .35s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 45%{transform:scale(1.18)} 100%{transform:scale(1)} }
+  .pad { position:fixed; left:0; right:0; bottom: calc(14px + env(safe-area-inset-bottom));
+         display:flex; justify-content:space-between; padding:0 18px; z-index:11; pointer-events:none; }
+  .btn { pointer-events:auto; width:66px; height:66px; border-radius:50%;
+         background: rgba(15,30,60,.42); border: 2px solid rgba(140,200,255,.42);
+         color:#dceaff; font-size:24px; font-weight:800; display:flex;
+         align-items:center; justify-content:center; backdrop-filter: blur(6px);
+         -webkit-backdrop-filter: blur(6px); transition: transform .08s, background .12s; cursor:pointer; }
+  .btn:active { transform: scale(.9); background: rgba(60,130,220,.6); }
+  .btn.jump { width:78px; height:78px; font-size:28px; margin-top:-8px;
+              border-color: rgba(255,215,90,.6); color:#ffe9a0; }
+  #toast { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+           padding:14px 28px; border-radius:14px; background:rgba(10,20,40,.92);
+           border:1.5px solid rgba(255,120,120,.5); color:#fff; font-size:18px;
+           font-weight:800; z-index:25; pointer-events:none; opacity:0;
+           transition:opacity .25s; text-align:center; line-height:1.6; }
+  #toast.show { opacity:1; }
+  #toast small { display:block; font-size:13px; color:#9fc4f0; font-weight:600; margin-top:4px; }
+  #start { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column;
+           align-items:center; justify-content:center; gap:12px; padding:20px;
+           background: radial-gradient(circle at 50% 35%, #14315c 0%, #070d1c 75%);
+           transition: opacity .45s; }
+  #start.hide { opacity:0; pointer-events:none; }
+  #start h1 { font-size:44px; font-weight:900; color:#fff; letter-spacing:4px;
+              text-shadow: 0 0 30px rgba(80,170,255,.85), 0 4px 0 rgba(0,0,0,.4); }
+  #start .sub { font-size:15px; color:#9fc4f0; line-height:1.9; text-align:center; }
+  #start .go { margin-top:8px; padding:15px 52px; font-size:20px; font-weight:800;
+               color:#04122b; border:none; border-radius:999px; cursor:pointer;
+               background: linear-gradient(180deg,#8ee0ff,#37a6f5);
+               box-shadow: 0 8px 28px rgba(55,166,245,.55), inset 0 -3px 0 rgba(0,0,0,.18); }
+  #start .go:active { transform: translateY(2px); }
+  #start .ghost { padding:11px 34px; font-size:15px; font-weight:700;
+                  color:#bcd8ff; background: rgba(30,60,110,.55);
+                  border:1.5px solid rgba(120,190,255,.4); border-radius:999px; cursor:pointer; }
+  #start .ghost:active { transform: translateY(2px); }
+  #start .tip { font-size:12.5px; color:#7c9dc4; margin-top:2px; text-align:center;
+                padding:0 24px; line-height:1.7; }
+  #start .warn { font-size:12.5px; color:#ffb4b4; margin-top:2px; }
+  .settings { display:flex; gap:16px; margin-top:4px; flex-wrap:wrap; justify-content:center; }
+  .set-row { display:flex; align-items:center; gap:6px; font-size:13px; color:#9fc4f0; font-weight:600; }
+  .set-row input[type=range] { width:74px; accent-color:#37a6f5; }
+  .set-row input[type=checkbox] { width:16px; height:16px; accent-color:#37a6f5; }
+  .set-row select { background: rgba(20,45,85,.8); color:#cfe4ff; font-weight:700;
+                    border:1.5px solid rgba(120,190,255,.4); border-radius:8px;
+                    padding:4px 8px; font-size:13px; outline:none; }
+  #flash { position:fixed; inset:0; pointer-events:none; z-index:20; opacity:0; }
+  .modal { position:fixed; inset:0; z-index:40; display:flex;
+           align-items:center; justify-content:center;
+           background: rgba(4,10,24,.84);
+           backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+           padding:20px; }
+  .modal.hide { display:none; }
+  .modal-card {
+    width: min(430px, 92vw); max-height: 84vh; overflow:auto;
+    background: linear-gradient(180deg,#16294d 0%, #0c1a31 100%);
+    border: 1.5px solid rgba(110,180,255,.35);
+    border-radius: 22px; padding: 22px 20px;
+    box-shadow: 0 22px 60px rgba(0,0,0,.65);
+    text-align:center;
+  }
+  .res-title { font-size:16px; font-weight:800; color:#8fc0f5; letter-spacing:2px; }
+  .res-score { margin-top:8px; font-size:56px; font-weight:900; line-height:1; letter-spacing:-2px; }
+  .res-score small { font-size:18px; font-weight:700; color:#7fa6d0; letter-spacing:0; }
+  .res-score.perfect { color:#ffd93d; text-shadow:0 0 30px rgba(255,217,61,.7); }
+  .res-score.great   { color:#4ade80; text-shadow:0 0 30px rgba(74,222,128,.6); }
+  .res-score.pass    { color:#4fc3f7; text-shadow:0 0 30px rgba(79,195,247,.6); }
+  .res-score.fail    { color:#ff6b6b; text-shadow:0 0 30px rgba(255,107,107,.6); }
+  .res-rating { margin-top:6px; font-size:20px; font-weight:900; letter-spacing:4px; }
+  .res-rating.perfect { color:#ffd93d; }
+  .res-rating.great   { color:#4ade80; }
+  .res-rating.pass    { color:#4fc3f7; }
+  .res-rating.fail    { color:#ff6b6b; }
+  .res-detail { margin-top:12px; font-size:14px; color:#a8c6e8; font-weight:600; }
+  .res-rate { margin-top:5px; font-size:13px; color:#8fb6e0; font-weight:600; }
+  .res-wrong { margin-top:10px; font-size:12.5px; color:#ff9d9d; font-weight:600;
+               text-align:left; line-height:1.8; background:rgba(255,80,80,.08);
+               border:1px solid rgba(255,120,120,.22); border-radius:10px; padding:9px 12px; }
+  .res-actions { margin-top:18px; display:flex; flex-direction:column; gap:10px; }
+  .res-actions button { padding:13px 20px; font-size:16px; font-weight:800;
+                        border-radius: 999px; cursor:pointer; border:none; }
+  .btn-primary { color:#04122b; background: linear-gradient(180deg,#8ee0ff,#37a6f5);
+                 box-shadow: 0 6px 22px rgba(55,166,245,.5), inset 0 -3px 0 rgba(0,0,0,.18); }
+  .btn-secondary { color:#bcd8ff; background: rgba(40,74,128,.7);
+                   border:1.5px solid rgba(120,190,255,.35) !important; }
+  .res-actions button:active { transform: translateY(2px); }
+  .wb-title { font-size:20px; font-weight:900; color:#fff; letter-spacing:2px; }
+  .wb-count { font-size:12.5px; color:#8fb6e0; margin-top:4px; }
+  .wb-list { margin-top:14px; text-align:left; display:flex; flex-direction:column; gap:8px; }
+  .wrong-item { display:flex; justify-content:space-between; align-items:center;
+                padding:10px 14px; border-radius:12px;
+                background: rgba(255,255,255,.06);
+                border:1px solid rgba(120,190,255,.18); }
+  .wrong-item .en { font-size:16px; font-weight:800; color:#eaf4ff; letter-spacing:.5px; }
+  .wrong-item .zh { font-size:14px; font-weight:600; color:#9fc4f0; text-align:right; }
+  .wrong-item .zh small { color:#ff8a8a; font-weight:800; margin-left:4px; }
+  .wb-empty { text-align:center; padding:26px 0; color:#7fa6d0; font-size:14px; }
+  .wb-close { margin-top:16px; width:100%; padding:13px; font-size:16px; font-weight:800;
+              border-radius:999px; cursor:pointer; border:none;
+              color:#04122b; background: linear-gradient(180deg,#8ee0ff,#37a6f5); }
+  .wb-clear { margin-top:10px; width:100%; padding:11px; font-size:14px; font-weight:700;
+              border-radius:999px; cursor:pointer;
+              color:#ff9d9d; background: rgba(255,80,80,.12);
+              border:1.5px solid rgba(255,120,120,.35); }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <div class="hud">
+    <div class="hud-left">
+      <div class="score-row">
+        <div class="score"><span id="score">0</span><small>/100</small></div>
+        <button id="pauseBtn" class="pause-btn">⏸</button>
+      </div>
+      <div class="stats">
+        <span>✅ <b id="correct">0</b></span>
+        <span>❌ <b id="wrong">0</b></span>
+        <span>⏭ <b id="skipped">0</b></span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="lv">第 <span id="levelNum">1</span> 关</div>
+      <div class="prog">进度 <span id="progress">0</span>/50</div>
+      <div class="combo">🔥 <span id="combo">0</span></div>
+      <div class="best">最高 <span id="bestCombo">0</span></div>
+    </div>
+  </div>
+  <div class="wordbox"><div class="word" id="word">—</div></div>
+</div>
+
+<div class="pad">
+  <button class="btn" id="btnLeft">◀</button>
+  <button class="btn jump" id="btnJump">⤒</button>
+  <button class="btn" id="btnRight">▶</button>
+</div>
+
+<div id="flash"></div>
+<div id="toast"></div>
+
+<div id="start">
+  <h1>单词逃亡</h1>
+  <div class="sub">
+    左右倾斜手机切换跑道<br>
+    向上轻推手机跳跃
+  </div>
+  <button class="go" id="startBtn">开始游戏</button>
+  <button class="ghost" id="wbBtn">📕 错题本</button>
+
+  <div class="settings">
+    <label class="set-row">词库
+      <select id="poolSel">
+        <option value="j">初中 · 1800词</option>
+        <option value="p">小学 · 1000+词</option>
+      </select>
+    </label>
+    <label class="set-row"><input type="checkbox" id="gyroToggle" checked> 陀螺仪</label>
+    <label class="set-row">灵敏度 <input type="range" id="sensRange" min="1" max="5" value="3"></label>
+    <label class="set-row"><input type="checkbox" id="voiceToggle"> 语音朗读</label>
+  </div>
+
+  <div class="tip" id="tip">每关 50 词 · 答对 +2 分 · 70 过关 · 90 优秀 · 100 完美</div>
+  <div class="warn" id="warn"></div>
+</div>
+
+<div class="modal hide" id="resultModal">
+  <div class="modal-card" id="resultCard"></div>
+</div>
+
+<div class="modal hide" id="wrongModal">
+  <div class="modal-card">
+    <div class="wb-title">📕 错题本</div>
+    <div class="wb-count" id="wbCount"></div>
+    <div class="wb-list" id="wrongList"></div>
+    <button class="wb-close" id="wbClose">关闭</button>
+    <button class="wb-clear" id="wbClear">清空错题本</button>
+  </div>
+</div>
+
+<div class="modal hide" id="pauseModal">
+  <div class="modal-card">
+    <div class="wb-title">游戏暂停</div>
+    <div class="res-actions">
+      <button class="btn-primary" id="resumeBtn">继续游戏</button>
+      <button class="btn-secondary" id="quitBtn">退出关卡</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha:false });
+let W = 0, H = 0, DPR = 1;
+
+const $score    = document.getElementById('score');
+const $correct  = document.getElementById('correct');
+const $wrong    = document.getElementById('wrong');
+const $skipped  = document.getElementById('skipped');
+const $combo    = document.getElementById('combo');
+const $best     = document.getElementById('bestCombo');
+const $word     = document.getElementById('word');
+const $levelNum = document.getElementById('levelNum');
+const $progress = document.getElementById('progress');
+const $flash    = document.getElementById('flash');
+const $start    = document.getElementById('start');
+const $toast    = document.getElementById('toast');
+const $pauseBtn = document.getElementById('pauseBtn');
+
+/* =========================================================
+   1. 词库：小学(1062) + 初中(800) = 1862
+   lv:'p' 小学基础词，lv:'j' 初中新增词
+   ========================================================= */
+function mk(lv, pos, arr){
+  return arr.map(a => ({ en:a[0], zh:a[1], pos, lv }));
+}
+
+const WORDS = [
+/* ---------------- 小学 n 640 ---------------- */
+...mk('p','n',[
+/* 食物 77 */
+['apple','苹果'],['banana','香蕉'],['orange','橙子'],['pear','梨'],['peach','桃子'],['grape','葡萄'],
+['watermelon','西瓜'],['strawberry','草莓'],['lemon','柠檬'],['mango','芒果'],['cherry','樱桃'],['pineapple','菠萝'],
+['coconut','椰子'],['bread','面包'],['rice','米饭'],['noodle','面条'],['egg','鸡蛋'],['meat','肉'],['beef','牛肉'],
+['pork','猪肉'],['chicken','鸡肉'],['fish','鱼'],['cake','蛋糕'],['candy','糖果'],['cookie','饼干'],['chocolate','巧克力'],
+['ice cream','冰淇淋'],['milk','牛奶'],['water','水'],['juice','果汁'],['tea','茶'],['coffee','咖啡'],['soup','汤'],
+['salad','沙拉'],['sandwich','三明治'],['hamburger','汉堡包'],['pizza','披萨'],['potato','土豆'],['tomato','西红柿'],
+['carrot','胡萝卜'],['onion','洋葱'],['cabbage','卷心菜'],['bean','豆子'],['corn','玉米'],['pea','豌豆'],['sugar','糖'],
+['salt','盐'],['oil','油'],['butter','黄油'],['jam','果酱'],['honey','蜂蜜'],['breakfast','早餐'],['lunch','午餐'],
+['dinner','晚餐'],['meal','一餐'],['snack','零食'],['ice','冰'],['porridge','粥'],['dumpling','饺子'],['pancake','薄饼'],
+['biscuit','饼干'],['pie','馅饼'],['cheese','奶酪'],['yoghurt','酸奶'],['lemonade','柠檬水'],['popcorn','爆米花'],
+['nut','坚果'],['peanut','花生'],['mushroom','蘑菇'],['pumpkin','南瓜'],['cucumber','黄瓜'],['pepper','辣椒'],
+['garlic','大蒜'],['ginger','生姜'],['sauce','酱'],['vinegar','醋'],['flour','面粉'],
+/* 动物 62 */
+['cat','猫'],['dog','狗'],['bird','鸟'],['tiger','老虎'],['lion','狮子'],['elephant','大象'],['monkey','猴子'],
+['rabbit','兔子'],['panda','熊猫'],['horse','马'],['sheep','绵羊'],['pig','猪'],['duck','鸭子'],['mouse','老鼠'],
+['bear','熊'],['snake','蛇'],['wolf','狼'],['fox','狐狸'],['deer','鹿'],['cow','奶牛'],['goat','山羊'],['hen','母鸡'],
+['chick','小鸡'],['frog','青蛙'],['turtle','乌龟'],['crab','螃蟹'],['whale','鲸鱼'],['dolphin','海豚'],['shark','鲨鱼'],
+['giraffe','长颈鹿'],['zebra','斑马'],['kangaroo','袋鼠'],['koala','考拉'],['camel','骆驼'],['squirrel','松鼠'],
+['butterfly','蝴蝶'],['bee','蜜蜂'],['ant','蚂蚁'],['spider','蜘蛛'],['mosquito','蚊子'],['worm','虫子'],['dragon','龙'],
+['dinosaur','恐龙'],['pet','宠物'],['animal','动物'],['goose','鹅'],['pigeon','鸽子'],['seal','海豹'],['crocodile','鳄鱼'],
+['hippo','河马'],['rhino','犀牛'],['ostrich','鸵鸟'],['parrot','鹦鹉'],['eagle','老鹰'],['owl','猫头鹰'],['penguin','企鹅'],
+['insect','昆虫'],['creature','生物'],['lamb','羊羔'],['calf','小牛'],['pony','小马'],['kitten','小猫'],['puppy','小狗'],
+/* 数字 20 */
+['one','一'],['two','二'],['three','三'],['four','四'],['five','五'],['six','六'],['seven','七'],['eight','八'],
+['nine','九'],['ten','十'],['eleven','十一'],['twelve','十二'],['thirteen','十三'],['fifteen','十五'],['twenty','二十'],
+['thirty','三十'],['hundred','一百'],['thousand','一千'],['number','数字'],['zero','零'],
+/* 身体 25 */
+['head','头'],['hand','手'],['foot','脚'],['eye','眼睛'],['ear','耳朵'],['nose','鼻子'],['mouth','嘴'],['hair','头发'],
+['face','脸'],['arm','手臂'],['leg','腿'],['finger','手指'],['tooth','牙齿'],['neck','脖子'],['shoulder','肩膀'],
+['knee','膝盖'],['back','背'],['heart','心脏'],['body','身体'],['skin','皮肤'],['lip','嘴唇'],['tongue','舌头'],
+['stomach','胃'],['brain','大脑'],['thumb','拇指'],
+/* 人物 50 */
+['father','父亲'],['mother','母亲'],['brother','兄弟'],['sister','姐妹'],['grandfather','祖父'],['grandmother','祖母'],
+['family','家庭'],['friend','朋友'],['teacher','老师'],['student','学生'],['doctor','医生'],['nurse','护士'],
+['farmer','农民'],['driver','司机'],['worker','工人'],['policeman','警察'],['cook','厨师'],['uncle','叔叔'],
+['aunt','阿姨'],['cousin','堂兄妹'],['son','儿子'],['daughter','女儿'],['parent','父母'],['baby','婴儿'],['child','孩子'],
+['boy','男孩'],['girl','女孩'],['man','男人'],['woman','女人'],['people','人们'],['person','人'],['neighbour','邻居'],
+['classmate','同学'],['partner','伙伴'],['guest','客人'],['visitor','来访者'],['boss','老板'],['leader','领导'],
+['player','运动员'],['singer','歌手'],['dancer','舞者'],['writer','作家'],['painter','画家'],['scientist','科学家'],
+['engineer','工程师'],['pilot','飞行员'],['waiter','服务员'],['soldier','士兵'],['stranger','陌生人'],['hero','英雄'],
+/* 职业 20 */
+['job','工作'],['waitress','女服务员'],['police','警方'],['guard','警卫'],['postman','邮递员'],['fireman','消防员'],
+['dentist','牙医'],['lawyer','律师'],['manager','经理'],['secretary','秘书'],['businessman','商人'],['shopkeeper','店主'],
+['tailor','裁缝'],['barber','理发师'],['artist','艺术家'],['teenager','青少年'],['adult','成年人'],['elder','长辈'],
+['youth','青年'],['twin','双胞胎'],
+/* 学习 35 */
+['book','书'],['pen','钢笔'],['pencil','铅笔'],['ruler','尺子'],['eraser','橡皮'],['bag','书包'],['desk','书桌'],
+['chair','椅子'],['blackboard','黑板'],['classroom','教室'],['school','学校'],['library','图书馆'],['lesson','课程'],
+['class','班级'],['homework','家庭作业'],['test','测验'],['exam','考试'],['grade','年级'],['subject','科目'],
+['English','英语'],['Chinese','语文'],['math','数学'],['music','音乐'],['art','美术'],['science','科学'],
+['history','历史'],['geography','地理'],['playground','操场'],['notebook','笔记本'],['dictionary','词典'],
+['question','问题'],['answer','答案'],['paper','纸'],['ink','墨水'],['page','页'],
+/* 家居 65 */
+['house','房子'],['home','家'],['room','房间'],['door','门'],['window','窗户'],['bed','床'],['table','桌子'],
+['kitchen','厨房'],['garden','花园'],['floor','地板'],['wall','墙'],['roof','屋顶'],['sofa','沙发'],['lamp','台灯'],
+['light','灯'],['clock','时钟'],['mirror','镜子'],['shelf','架子'],['box','盒子'],['key','钥匙'],['cup','杯子'],
+['bowl','碗'],['plate','盘子'],['spoon','勺子'],['fork','叉子'],['knife','刀'],['bottle','瓶子'],['pot','锅'],
+['pan','平底锅'],['fridge','冰箱'],['TV','电视'],['computer','电脑'],['phone','电话'],['radio','收音机'],
+['camera','照相机'],['brush','刷子'],['towel','毛巾'],['soap','肥皂'],['blanket','毯子'],['pillow','枕头'],
+['curtain','窗帘'],['carpet','地毯'],['stairs','楼梯'],['bathroom','浴室'],['bedroom','卧室'],['cupboard','橱柜'],
+['drawer','抽屉'],['basket','篮子'],['bucket','水桶'],['broom','扫帚'],['mop','拖把'],['iron','熨斗'],['fan','电扇'],
+['heater','暖气'],['oven','烤箱'],['stove','炉灶'],['sink','水槽'],['tap','水龙头'],['pipe','管道'],['wire','电线'],
+['plug','插头'],['switch','开关'],['bell','铃'],['candle','蜡烛'],['match','火柴'],
+/* 服装 20 */
+['clothes','衣服'],['shoe','鞋'],['hat','帽子'],['coat','外套'],['shirt','衬衫'],['dress','连衣裙'],['skirt','裙子'],
+['trousers','裤子'],['sweater','毛衣'],['glove','手套'],['scarf','围巾'],['sock','袜子'],['jacket','夹克'],
+['jeans','牛仔裤'],['shorts','短裤'],['T-shirt','T恤'],['uniform','制服'],['boot','靴子'],['cap','便帽'],['belt','腰带'],
+/* 交通 18 */
+['car','汽车'],['bus','公共汽车'],['bike','自行车'],['train','火车'],['plane','飞机'],['ship','轮船'],['boat','小船'],
+['taxi','出租车'],['subway','地铁'],['truck','卡车'],['van','货车'],['motorcycle','摩托车'],['helicopter','直升机'],
+['rocket','火箭'],['wheel','车轮'],['road','道路'],['ticket','票'],['station','车站'],
+/* 时间 39 */
+['spring','春天'],['summer','夏天'],['autumn','秋天'],['winter','冬天'],['morning','早晨'],['afternoon','下午'],
+['evening','傍晚'],['night','夜晚'],['today','今天'],['tomorrow','明天'],['yesterday','昨天'],['week','星期'],
+['month','月份'],['year','年'],['hour','小时'],['minute','分钟'],['second','秒'],['day','天'],['date','日期'],
+['Monday','星期一'],['Tuesday','星期二'],['Wednesday','星期三'],['Thursday','星期四'],['Friday','星期五'],
+['Saturday','星期六'],['Sunday','星期日'],['January','一月'],['February','二月'],['March','三月'],['April','四月'],
+['May','五月'],['June','六月'],['July','七月'],['August','八月'],['September','九月'],['October','十月'],
+['November','十一月'],['December','十二月'],['festival','节日'],
+/* 自然地点 49 */
+['sun','太阳'],['moon','月亮'],['star','星星'],['sky','天空'],['cloud','云'],['rain','雨'],['snow','雪'],['wind','风'],
+['tree','树'],['flower','花'],['grass','草'],['river','河流'],['mountain','山'],['sea','海'],['lake','湖'],['forest','森林'],
+['island','岛屿'],['bridge','桥'],['city','城市'],['village','村庄'],['street','街道'],['park','公园'],['zoo','动物园'],
+['hospital','医院'],['bank','银行'],['market','市场'],['shop','商店'],['restaurant','餐馆'],['hotel','旅馆'],
+['airport','机场'],['beach','海滩'],['farm','农场'],['field','田野'],['hill','小山'],['rock','岩石'],['stone','石头'],
+['sand','沙子'],['earth','地球'],['ground','地面'],['world','世界'],['country','国家'],['town','城镇'],
+['building','建筑物'],['factory','工厂'],['museum','博物馆'],['cinema','电影院'],['theatre','剧院'],['church','教堂'],
+['square','广场'],
+/* 运动娱乐 30 */
+['sport','运动'],['football','足球'],['basketball','篮球'],['tennis','网球'],['volleyball','排球'],['baseball','棒球'],
+['ping-pong','乒乓球'],['badminton','羽毛球'],['swimming','游泳'],['running','跑步'],['game','游戏'],['toy','玩具'],
+['doll','洋娃娃'],['ball','球'],['kite','风筝'],['balloon','气球'],['movie','电影'],['film','影片'],['story','故事'],
+['song','歌曲'],['holiday','假日'],['birthday','生日'],['party','聚会'],['gift','礼物'],['present','礼品'],
+['prize','奖品'],['card','卡片'],['letter','信'],['picture','图画'],['photo','照片'],
+/* 杂项 30 */
+['thing','东西'],['name','名字'],['age','年龄'],['colour','颜色'],['size','大小'],['shape','形状'],['sound','声音'],
+['voice','嗓音'],['noise','噪音'],['word','单词'],['sentence','句子'],['line','线'],['point','点'],['idea','主意'],
+['plan','计划'],['way','方法'],['map','地图'],['sign','标志'],['mark','记号'],['rule','规则'],['law','法律'],
+['order','命令'],['problem','问题'],['trouble','麻烦'],['mistake','错误'],['error','差错'],['chance','机会'],
+['luck','运气'],['drum','鼓'],['violin','小提琴'],
+/* 补充 20 */
+['piano','钢琴'],['guitar','吉他'],['flute','长笛'],['trumpet','小号'],['chess','国际象棋'],['puzzle','拼图'],
+['marble','弹珠'],['model','模型'],['robot','机器人'],['stamp','邮票'],['coin','硬币'],['note','笔记'],['diary','日记'],
+['calendar','日历'],['envelope','信封'],['address','地址'],['postcard','明信片'],['newspaper','报纸'],['gate','大门'],
+['fence','篱笆']
+]),
+
+/* ---------------- 小学 adj 151 ---------------- */
+...mk('p','adj',[
+['red','红色的'],['blue','蓝色的'],['green','绿色的'],['yellow','黄色的'],['black','黑色的'],['white','白色的'],
+['purple','紫色的'],['pink','粉色的'],['brown','棕色的'],['gray','灰色的'],['gold','金色的'],['silver','银色的'],
+['sunny','晴朗的'],['rainy','下雨的'],['snowy','下雪的'],['windy','有风的'],['cloudy','多云的'],['hot','热的'],
+['cold','冷的'],['warm','温暖的'],['cool','凉爽的'],['wet','湿的'],['dry','干的'],['foggy','有雾的'],['stormy','暴风雨的'],
+['happy','快乐的'],['sad','悲伤的'],['angry','生气的'],['tired','疲倦的'],['hungry','饥饿的'],['thirsty','口渴的'],
+['busy','忙碌的'],['free','空闲的'],['big','大的'],['small','小的'],['long','长的'],['short','短的'],['tall','高的'],
+['new','新的'],['old','旧的'],['young','年轻的'],['fast','快的'],['slow','慢的'],['easy','容易的'],['difficult','困难的'],
+['beautiful','美丽的'],['clean','干净的'],['dirty','脏的'],['quiet','安静的'],['noisy','吵闹的'],['strong','强壮的'],
+['weak','虚弱的'],['brave','勇敢的'],['kind','善良的'],['clever','聪明的'],['friendly','友好的'],['careful','仔细的'],
+['dangerous','危险的'],['important','重要的'],['good','好的'],['bad','坏的'],['nice','美好的'],['fine','晴好的'],
+['great','伟大的'],['little','少量的'],['large','巨大的'],['high','高的'],['low','低的'],['heavy','重的'],['light','轻的'],
+['thick','厚的'],['thin','薄的'],['wide','宽的'],['narrow','窄的'],['deep','深的'],['shallow','浅的'],['rich','富有的'],
+['poor','贫穷的'],['cheap','便宜的'],['expensive','昂贵的'],['early','早的'],['late','晚的'],['quick','迅速的'],
+['safe','安全的'],['funny','滑稽的'],['lovely','可爱的'],['cute','娇小的'],['pretty','漂亮的'],['ugly','丑陋的'],
+['true','真实的'],['false','假的'],['right','正确的'],['wrong','错误的'],['full','满的'],['empty','空的'],
+['open','开着的'],['closed','关闭的'],['hard','硬的'],['soft','软的'],['sweet','甜的'],['sour','酸的'],['bitter','苦的'],
+['salty','咸的'],['delicious','美味的'],['fresh','新鲜的'],['bright','明亮的'],['dark','黑暗的'],['clear','清晰的'],
+['modern','现代的'],['ancient','古代的'],['famous','著名的'],['popular','受欢迎的'],['special','特别的'],
+['common','普通的'],['simple','简单的'],['useful','有用的'],['wonderful','极好的'],['terrible','可怕的'],
+['perfect','完美的'],['excellent','优秀的'],['polite','礼貌的'],
+['round','圆的'],['square','方的'],['straight','直的'],['curly','卷曲的'],['flat','平的'],['sharp','锋利的'],
+['dull','钝的'],['smooth','光滑的'],['rough','粗糙的'],['tight','紧的'],['loose','松的'],['serious','严肃的'],
+['honest','诚实的'],['patient','耐心的'],['generous','慷慨的'],['confident','自信的'],['nervous','紧张的'],
+['relaxed','放松的'],['excited','兴奋的'],['bored','厌烦的'],['surprised','惊讶的'],['worried','担心的'],['afraid','害怕的'],
+['proud','骄傲的'],['shy','害羞的'],['lazy','懒惰的'],['silly','愚蠢的'],['wise','明智的'],['lucky','幸运的'],
+['healthy','健康的']
+]),
+
+/* ---------------- 小学 v 180 ---------------- */
+...mk('p','v',[
+['run','跑'],['jump','跳'],['swim','游泳'],['sing','唱歌'],['dance','跳舞'],['read','阅读'],['write','写'],['draw','画'],
+['play','玩'],['eat','吃'],['drink','喝'],['sleep','睡觉'],['walk','走'],['listen','听'],['speak','说'],['look','看'],
+['help','帮助'],['work','工作'],['study','学习'],['learn','学会'],['buy','买'],['sell','卖'],['open','打开'],
+['close','关闭'],['start','开始'],['finish','结束'],['find','找到'],['lose','丢失'],['give','给'],['take','拿'],
+['bring','带来'],['carry','携带'],['wash','洗'],['drive','驾驶'],['fly','飞'],['ride','骑'],['climb','爬'],['laugh','笑'],
+['cry','哭'],['smile','微笑'],['wait','等待'],['think','想'],['know','知道'],['remember','记得'],['forget','忘记'],
+['love','爱'],['like','喜欢'],['hate','讨厌'],['want','想要'],['need','需要'],['hope','希望'],['wish','愿望'],
+['dream','梦想'],['travel','旅行'],['visit','参观'],['arrive','到达'],['leave','离开'],['return','返回'],['follow','跟随'],
+['choose','选择'],['come','来'],['go','去'],['get','得到'],['put','放'],['sit','坐'],['stand','站'],['lie','躺'],
+['fall','掉下'],['hold','握住'],['keep','保持'],['make','制作'],['do','做'],['have','有'],['be','是'],['say','讲'],
+['tell','告诉'],['ask','问'],['talk','交谈'],['call','呼叫'],['show','展示'],['watch','观看'],['see','看见'],['hear','听见'],
+['feel','感觉'],['touch','触摸'],['taste','尝'],['smell','闻'],['live','居住'],['die','死'],['grow','生长'],['plant','种植'],
+['pick','摘'],['cut','切'],['cook','烹饪'],['boil','煮沸'],['fry','煎'],['bake','烘烤'],['sweep','扫'],['brush','刷'],
+['wear','穿'],['hurry','赶快'],['rest','休息'],['wake','醒来'],['meet','遇见'],['join','加入'],['share','分享'],['try','尝试'],
+['use','使用'],['move','移动'],['turn','转向'],['stop','停止'],['begin','着手'],['continue','继续'],['change','改变'],
+['check','检查'],['count','数'],['add','加'],['push','推'],['pull','拉'],['throw','扔'],['catch','抓住'],['kick','踢'],
+['hit','打'],['win','赢'],['fight','打架'],['hurt','受伤'],['save','救'],['spend','花费'],['cost','值'],['pay','付款'],
+['borrow','借入'],['lend','借出'],['send','送'],['receive','收到'],['post','邮寄'],['mail','寄'],['answer','回答'],
+['reply','回复'],['report','报告'],['explain','解释'],['describe','描述'],['discuss','讨论'],['agree','同意'],
+['decide','决定'],['promise','承诺'],['refuse','拒绝'],['allow','允许'],['invite','邀请'],['introduce','介绍'],
+['thank','感谢'],
+['fix','修理'],['mend','修补'],['repair','维修'],['build','建造'],['destroy','破坏'],['break','打破'],['tear','撕'],
+['bend','弯曲'],['fold','折叠'],['tie','系'],['untie','解开'],['mix','混合'],['stir','搅拌'],['pour','倒'],['fill','装满'],
+['empty','倒空'],['cover','覆盖'],['uncover','揭开'],['wrap','包裹'],['pack','打包'],['sort','分类'],['dig','挖'],
+['bury','埋'],['hang','挂'],['drop','掉落'],['lift','举起'],['press','按'],['twist','扭'],['spin','旋转'],['roll','滚动']
+]),
+
+/* ---------------- 小学 other 91 ---------------- */
+...mk('p','other',[
+['I','我'],['you','你'],['he','他'],['she','她'],['it','它'],['we','我们'],['they','他们'],['me','我(宾格)'],
+['him','他(宾格)'],['her','她(宾格)'],['us','我们(宾格)'],['them','他们(宾格)'],['my','我的'],['your','你的'],
+['his','他的'],['its','它的'],['our','我们的'],['their','他们的'],['this','这个'],['that','那个'],['these','这些'],
+['those','那些'],['who','谁'],['what','什么'],['which','哪一个'],['where','哪里'],['when','什么时候'],['why','为什么'],
+['how','怎样'],['some','一些'],['any','任何'],['all','全部'],['both','两者'],['each','每个'],['every','每一个'],
+['many','许多'],['much','很多'],['few','很少'],['other','其他的'],['another','另一个'],['here','这里'],['there','那里'],
+['now','现在'],['then','那时'],['very','非常'],['too','太'],['also','而且'],['only','只有'],['always','总是'],
+['often','经常'],['sometimes','有时'],['never','从不'],['usually','通常'],['again','再'],['soon','不久'],
+['still','仍然'],['already','已经'],['yet','还'],['together','一起'],['alone','独自'],
+['in','在...里'],['on','在...上'],['under','在...下'],['behind','在...后'],['beside','在...旁'],['between','在...之间'],
+['among','在...之中'],['above','在...上方'],['below','在...下方'],['over','越过'],['across','穿过'],['through','通过'],
+['along','沿着'],['around','周围'],['near','靠近'],['far','远'],['inside','里面'],['outside','外面'],['up','向上'],
+['down','向下'],['before','在...前'],['after','之后'],['during','在...期间'],['until','直到'],['since','自从'],
+['for','为了'],['with','和'],['without','没有'],['about','关于'],['against','反对']
+]),
+
+/* ---------------- 初中 v 260 ---------------- */
+...mk('j','v',[
+['achieve','实现'],['accept','接受'],['accompany','陪伴'],['accuse','控告'],['adapt','适应'],['adjust','调整'],
+['admire','钦佩'],['adopt','采纳'],['advise','建议'],['affect','影响'],['afford','负担得起'],['aim','瞄准'],
+['announce','宣布'],['apologize','道歉'],['appear','出现'],['apply','申请'],['appreciate','感激'],['approve','批准'],
+['argue','争论'],['arrange','安排'],['arrest','逮捕'],['assist','协助'],['assume','假定'],['attack','攻击'],
+['attend','参加'],['attract','吸引'],['avoid','避免'],['balance','平衡'],['ban','禁止'],['beat','击败'],['beg','乞求'],
+['behave','表现'],['believe','相信'],['belong','属于'],['benefit','受益'],['blame','责备'],['bless','祝福'],
+['block','阻挡'],['boast','吹嘘'],['book','预订'],['bore','使厌烦'],['bother','打扰'],['bounce','弹跳'],['bow','鞠躬'],
+['brake','刹车'],['breathe','呼吸'],['breed','繁殖'],['broadcast','广播'],['browse','浏览'],['bump','碰撞'],
+['burn','燃烧'],['burst','爆发'],['calculate','计算'],['cancel','取消'],['capture','捕获'],['care','关心'],
+['cast','投掷'],['cause','引起'],['cease','停止'],['celebrate','庆祝'],['centre','集中'],['challenge','挑战'],
+['charge','收费'],['chase','追逐'],['cheat','欺骗'],['chew','咀嚼'],['choke','窒息'],['claim','声称'],['clap','鼓掌'],
+['clarify','澄清'],['classify','分类'],['clear','清理'],['click','点击'],['cling','紧握'],['coach','训练'],
+['collapse','倒塌'],['collect','收集'],['combine','结合'],['comfort','安慰'],['command','命令'],['comment','评论'],
+['commit','承诺'],['communicate','交流'],['compare','比较'],['compete','竞争'],['complain','抱怨'],['complete','完成'],
+['compose','组成'],['concentrate','专心'],['conclude','总结'],['confirm','确认'],['conflict','冲突'],['confuse','使困惑'],
+['congratulate','祝贺'],['connect','连接'],['conquer','征服'],['conserve','保护'],['consist','由...组成'],['consult','咨询'],
+['consume','消耗'],['contain','包含'],['contradict','反驳'],['contribute','贡献'],['control','控制'],['convert','转换'],
+['convince','说服'],['cooperate','合作'],['cope','应付'],['correct','纠正'],['cough','咳嗽'],['crack','破裂'],
+['crash','撞毁'],['crawl','爬行'],['create','创造'],['criticize','批评'],['cross','穿过'],['cure','治愈'],['curse','咒骂'],
+['cycle','骑车'],['damage','损害'],['dare','敢于'],['deal','处理'],['debate','辩论'],['declare','声明'],['decline','下降'],
+['decorate','装饰'],['decrease','减少'],['dedicate','献身'],['defeat','战胜'],['defend','保卫'],['define','定义'],
+['delay','延迟'],['deliver','递送'],['demand','要求'],['demonstrate','演示'],['deny','否认'],['depend','依赖'],
+['deposit','存放'],['depress','使沮丧'],['derive','源于'],['design','设计'],['desire','渴望'],['detect','检测'],
+['determine','确定'],['develop','发展'],['devote','奉献'],['differ','不同'],['direct','指导'],['disappear','消失'],
+['disappoint','使失望'],['discipline','纪律'],['disclose','透露'],['discourage','劝阻'],['discover','发现'],
+['dislike','不喜欢'],['display','陈列'],['distance','距离'],['disturb','扰乱'],['dive','潜水'],['divide','分开'],
+['divorce','离婚'],['dominate','支配'],['donate','捐赠'],['doubt','怀疑'],['drag','拖'],['drain','排水'],['drift','漂流'],
+['drill','钻'],['drip','滴'],['drown','溺水'],['dump','倾倒'],['dust','掸灰'],['educate','教育'],['embarrass','使尴尬'],
+['employ','雇佣'],['encourage','鼓励'],['endure','忍受'],['enter','进入'],['entertain','娱乐'],['envy','羡慕'],
+['equip','装备'],['escape','逃跑'],['establish','建立'],['estimate','估计'],['evaluate','评价'],['examine','检查'],
+['exceed','超过'],['exchange','交换'],['excite','使兴奋'],['exclude','排除'],['excuse','原谅'],['exhibit','展览'],
+['exist','存在'],['expand','扩张'],['expect','期望'],['experiment','实验'],['explore','探索'],['export','出口'],
+['expose','暴露'],['express','表达'],['extend','延伸'],['face','面对'],['fade','褪色'],['fail','失败'],['fasten','系紧'],
+['fear','害怕'],['fetch','取来'],['flee','逃离'],['float','漂浮'],['flood','淹没'],['flow','流动'],['focus','专注'],
+['forbid','禁止'],['forecast','预报'],['forgive','宽恕'],['form','形成'],['found','创立'],['freeze','冻结'],
+['frighten','使害怕'],['function','运作'],['gain','获得'],['gather','聚集'],['gaze','凝视'],['generate','产生'],
+['glance','瞥见'],['glare','怒视'],['govern','统治'],['grab','抓取'],['graduate','毕业'],['grant','授予'],['grasp','领会'],
+['greet','问候'],['guarantee','保证'],['guard','守卫'],['guess','猜测'],['guide','引导'],['handle','操作'],['harm','伤害'],
+['harvest','收获'],['heal','愈合'],['hire','租用'],['honor','尊敬'],['hop','单脚跳'],['hug','拥抱'],['hunt','打猎'],
+['identify','识别'],['ignore','忽视'],['imagine','想象'],['imitate','模仿'],['import','进口'],['impress','使印象深刻'],
+['improve','提高'],['include','包括'],['increase','增加'],['indicate','表明'],['influence','感化'],['inform','通知'],
+['injure','使受伤'],['insert','插入'],['insist','坚持'],['inspire','激励'],['install','安装'],['instruct','教导'],
+['insure','投保'],['intend','打算'],['interfere','干扰'],['interrupt','打断'],['invade','入侵'],['invent','发明'],
+['invest','投资'],['investigate','调查'],['involve','涉及'],['isolate','隔离'],['judge','判断'],['justify','证明正当'],
+['kill','杀死'],['kiss','亲吻'],['kneel','跪下'],['knit','编织'],['knock','敲'],['label','贴标签'],['land','着陆'],
+['last','持续'],['launch','发射'],['lay','放置'],['lean','倾斜'],['leap','跳跃'],['liberate','解放'],['license','许可'],
+['limit','限制'],['link','连接'],['list','列出'],['load','装载'],['loan','贷款'],['locate','定位'],['lock','锁'],
+['lower','降低'],['maintain','维持'],['manage','管理'],['manufacture','制造'],['mark','标记'],['marry','结婚'],
+['master','掌握'],['match','匹配'],['measure','测量'],['melt','融化'],['mention','提到'],['migrate','迁移'],
+['mind','介意'],['miss','错过'],['mock','嘲笑'],['modify','修改'],['monitor','监控'],['motivate','激发'],['mount','登上'],
+['multiply','乘'],['murder','谋杀'],['nail','钉'],['nap','小睡'],['narrow','变窄'],['negotiate','谈判'],['nod','点头'],
+['notice','注意到'],['obey','服从'],['object','反对'],['observe','观察'],['obtain','获取'],['occupy','占据'],
+['occur','发生'],['offer','提供'],['operate','运转'],['oppose','抵制'],['organize','组织'],['overcome','克服'],
+['overlook','俯视'],['owe','欠'],['own','拥有'],['paint','绘画'],['pardon','赦免'],['participate','参与'],['pass','通过'],
+['paste','粘贴'],['pat','轻拍'],['pause','暂停'],['perform','表演'],['permit','准许'],['persuade','说服'],['picture','描绘'],
+['pile','堆积'],['place','安置'],['please','使高兴'],['plug','塞'],['plunge','跳入'],['point','指向'],['polish','擦亮'],
+['pop','突然出现'],['pose','摆姿势'],['possess','持有'],['postpone','推迟'],['practice','练习'],['praise','赞扬'],
+['pray','祈祷'],['prefer','更喜欢'],['prepare','准备'],['present','呈现'],['preserve','保存'],['pretend','假装'],
+['prevent','阻止'],['print','打印'],['produce','生产'],['promote','促进'],['pronounce','发音'],['protect','保护'],
+['protest','抗议'],['prove','证明'],['provide','供应'],['publish','出版'],['punish','惩罚'],['purchase','购买'],
+['qualify','合格'],['quarrel','争吵'],['quit','放弃'],['quote','引用'],['raise','筹集'],['range','范围'],['rank','排名'],
+['reach','到达'],['react','反应'],['realize','意识到'],['rebuild','重建'],['recall','回忆'],['recognize','认出'],
+['recommend','推荐'],['recover','恢复'],['recycle','回收'],['reduce','降低'],['refer','提及'],['reflect','反映'],
+['reform','改革'],['refresh','使清新'],['regard','认为'],['register','登记'],['regret','后悔'],['regulate','管理'],
+['rehearse','排练'],['reject','驳回'],['relate','联系'],['relax','放松'],['release','释放'],['rely','依靠'],['remain','保持'],
+['remark','说起'],['remind','提醒'],['remove','移除'],['rent','出租'],['repeat','重复'],['replace','替换'],['reply','回复'],
+['report','报告'],['represent','代表'],['request','请求'],['require','要求'],['rescue','营救'],['research','研究'],
+['resemble','相似'],['reserve','保留'],['resist','抵抗'],['resolve','解决'],['respect','尊重'],['respond','回应'],
+['restore','修复'],['restrict','约束'],['retire','退休'],['reveal','揭示'],['review','复习'],['revise','修订'],
+['reward','奖赏'],['rid','摆脱'],['rise','上升'],['risk','冒险'],['rob','抢劫'],['rot','腐烂'],['rub','摩擦'],['ruin','毁灭'],
+['rush','冲'],['sacrifice','牺牲'],['sail','航行'],['satisfy','满足'],['scan','扫描'],['scare','使害怕'],['scatter','散布'],
+['score','得分'],['scream','尖叫'],['search','搜索'],['secure','保护'],['seek','寻找'],['seize','抓住'],['select','挑选'],
+['sense','感觉'],['separate','分离'],['serve','服务'],['settle','定居'],['shake','摇'],['shape','塑造'],['shave','剃'],
+['shine','闪耀'],['shock','使震惊'],['shoot','射击'],['shop','购物'],['shout','喊叫'],['shrink','收缩'],['sigh','叹气'],
+['signal','示意'],['simplify','简化'],['sink','下沉'],['sip','小口喝'],['ski','滑雪'],['skip','跳过'],['slam','猛关'],
+['slap','拍打'],['slice','切片'],['slip','滑倒'],['smash','粉碎'],['smoke','吸烟'],['snap','折断'],['sneeze','打喷嚏'],
+['sniff','嗅'],['soak','浸泡'],['soar','翱翔'],['sob','抽泣'],['socialize','社交'],['solve','解决'],['spare','抽出'],
+['spark','引发'],['specialize','专攻'],['specify','指定'],['speed','加速'],['spell','拼写'],['spill','溢出'],['spit','吐'],
+['splash','泼'],['split','分裂'],['spoil','破坏'],['sponsor','赞助'],['spot','发现'],['spray','喷洒'],['spread','传播'],
+['squeeze','挤压'],['stab','刺'],['stack','堆叠'],['stain','染色'],['stamp','盖章'],['stare','凝视'],['starve','饥饿'],
+['state','陈述'],['stay','停留'],['steal','偷窃'],['steer','驾驶'],['stick','粘'],['stimulate','刺激'],['stock','储存'],
+['store','贮藏'],['strain','拉紧'],['stretch','伸展'],['strike','打击'],['strive','努力'],['stroke','抚摸'],['structure','构造'],
+['struggle','挣扎'],['stuff','塞满'],['stumble','绊倒'],['style','设计'],['submit','提交'],['subscribe','订阅'],
+['substitute','替代'],['subtract','减去'],['succeed','成功'],['suck','吸'],['suffer','遭受'],['suggest','提议'],
+['suit','适合'],['sum','总结'],['supply','供应'],['support','支持'],['suppose','假设'],['surf','冲浪'],['surrender','投降'],
+['surround','包围'],['survey','调查'],['survive','幸存'],['suspect','怀疑'],['suspend','暂停'],['swallow','吞'],
+['swap','交换'],['sway','摇摆'],['swear','发誓'],['sweat','出汗'],['swell','肿胀'],['swing','摆动'],['switch','转换'],
+['symbolize','象征'],['tap','轻拍'],['target','瞄准'],['teach','教'],['tease','取笑'],['tempt','诱惑'],['tend','倾向'],
+['terrify','使恐惧'],['test','测试'],['threaten','威胁'],['tip','倾斜'],['tolerate','容忍'],['tour','旅游'],['trace','追踪'],
+['track','追踪'],['trade','交易'],['train','训练'],['transfer','转移'],['transform','转变'],['translate','翻译'],
+['transport','运输'],['trap','困住'],['treasure','珍视'],['treat','对待'],['tremble','颤抖'],['trick','欺骗'],['trip','绊倒'],
+['trust','信任'],['tuck','塞进'],['tumble','跌倒'],['type','打字'],['undergo','经历'],['understand','理解'],
+['undertake','承担'],['unite','联合'],['unlock','解锁'],['update','更新'],['upgrade','升级'],['upset','使不安'],
+['urge','催促'],['value','重视'],['vanish','消失'],['vary','变化'],['venture','冒险'],['volunteer','志愿'],['vote','投票'],
+['wander','漫步'],['warn','警告'],['waste','浪费'],['wave','挥手'],['weaken','削弱'],['weep','哭泣'],['weigh','称重'],
+['welcome','欢迎'],['whip','鞭打'],['whisper','低语'],['whistle','吹口哨'],['wipe','擦'],['withdraw','撤回'],
+['witness','目击'],['wonder','想知道'],['worry','担心'],['worship','崇拜'],['wound','使受伤'],['wreck','毁坏'],
+['yawn','打哈欠'],['yell','叫喊'],['yield','屈服']
+]),
+
+/* ---------------- 初中 n 300 ---------------- */
+...mk('j','n',[
+['ability','能力'],['accident','事故'],['activity','活动'],['advantage','优势'],['amount','数量'],['anger','愤怒'],
+['appearance','外表'],['article','文章'],['attention','注意力'],['attitude','态度'],['audience','观众'],['average','平均'],
+['background','背景'],['behavior','行为'],['benefit','好处'],['cause','原因'],['character','性格'],['choice','抉择'],
+['communication','交流'],['community','社区'],['competition','竞争'],['confidence','信心'],['connection','联系'],
+['conversation','对话'],['courage','勇气'],['custom','习俗'],['damage','损害'],['danger','危险'],['degree','程度'],
+['design','设计'],['detail','细节'],['difference','差异'],['direction','方向'],['distance','距离'],['effect','效果'],
+['effort','努力'],['energy','能量'],['environment','环境'],['example','例子'],['experience','经验'],['experiment','实验'],
+['fact','事实'],['fashion','时尚'],['feeling','感觉'],['future','未来'],['habit','习惯'],['health','健康'],['hobby','爱好'],
+['honesty','诚实'],['humor','幽默'],['idea','想法'],['illness','疾病'],['imagination','想象力'],['information','信息'],
+['interest','兴趣'],['journey','旅程'],['knowledge','知识'],['language','语言'],['laughter','笑声'],['leader','领导者'],
+['lesson','课程'],['level','水平'],['memory','记忆'],['message','消息'],['method','方法'],['mistake','错误'],['moment','时刻'],
+['nature','自然'],['neighbor','邻居'],['opinion','观点'],['patience','耐心'],['peace','和平'],['pleasure','快乐'],
+['pollution','污染'],['population','人口'],['possibility','可能性'],['practice','练习'],['praise','赞扬'],['progress','进步'],
+['purpose','目的'],['quality','质量'],['reason','理由'],['relationship','关系'],['result','结果'],['risk','风险'],
+['safety','安全'],['secret','秘密'],['situation','情况'],['society','社会'],['solution','解决方案'],['spirit','精神'],
+['system','系统'],['task','任务'],['technology','技术'],['temperature','温度'],['thought','思想'],['tradition','传统'],
+['trouble','麻烦'],['truth','真相'],['value','价值'],['victory','胜利'],['wealth','财富'],['weather','天气'],['wisdom','智慧'],
+['aim','目标'],['attack','攻击'],['balance','平衡'],['basis','基础'],['battle','战斗'],['beauty','美丽'],['belief','信仰'],
+['blessing','祝福'],['border','边界'],['branch','分支'],['breath','呼吸'],['brick','砖块'],['brief','简报'],['budget','预算'],
+['burden','负担'],['campaign','运动'],['capital','首都'],['career','职业'],['case','案例'],['cell','细胞'],['century','世纪'],
+['ceremony','仪式'],['chain','链条'],['challenge','挑战'],['channel','频道'],['chapter','章节'],['charge','费用'],['chart','图表'],
+['chest','胸部'],['circle','圆圈'],['citizen','公民'],['clue','线索'],['coast','海岸'],['code','代码'],['collection','收藏'],
+['column','专栏'],['combat','战斗'],['comment','评论'],['committee','委员会'],['company','公司'],['comparison','比较'],
+['complaint','抱怨'],['concept','概念'],['conclusion','结论'],['condition','条件'],['conflict','冲突'],['confusion','混乱'],
+['congratulations','祝贺'],['connection','连接'],['consequence','后果'],['contract','合同'],['contrast','对比'],['control','控制'],
+['convenience','便利'],['conversation','交谈'],['cooperation','合作'],['corner','角落'],['cost','成本'],['countryside','乡村'],
+['courage','勇气'],['course','课程'],['court','法庭'],['crash','碰撞'],['crime','罪行'],['crisis','危机'],['criticism','批评'],
+['crowd','人群'],['culture','文化'],['curiosity','好奇心'],['cycle','循环'],['daily','日常'],['data','数据'],['deal','交易'],
+['debate','辩论'],['decade','十年'],['decision','决定'],['decline','下降'],['deed','行为'],['defeat','失败'],['defense','防御'],
+['definite','确定'],['definition','定义'],['delay','延迟'],['delivery','递送'],['demand','要求'],['departure','离开'],
+['dependence','依赖'],['deposit','存款'],['depression','萧条'],['depth','深度'],['description','描述'],['desert','沙漠'],
+['desire','渴望'],['despair','绝望'],['destination','目的地'],['destruction','毁灭'],['development','发展'],['device','装置'],
+['devotion','奉献'],['dialogue','对话'],['diet','饮食'],['dignity','尊严'],['dilemma','困境'],['dimension','维度'],['dinner','正餐'],
+['diploma','文凭'],['direction','方向'],['disability','残疾'],['disadvantage','劣势'],['disappointment','失望'],['disaster','灾难'],
+['discipline','纪律'],['discovery','发现'],['discussion','讨论'],['disease','疾病'],['disguise','伪装'],['disgust','厌恶'],
+['dish','菜肴'],['dislike','厌恶'],['display','展览'],['dispute','争端'],['distance','距离'],['distinction','区别'],['distraction','分心'],
+['distribution','分布'],['district','地区'],['disturbance','干扰'],['diversity','多样性'],['division','部门'],['document','文件'],
+['dollar','美元'],['domination','支配'],['donation','捐赠'],['doubt','怀疑'],['dozen','一打'],['draft','草稿'],['drama','戏剧'],
+['drawing','图画'],['dread','恐惧'],['dream','梦想'],['dress','服装'],['drift','漂流'],['drill','钻头'],['drought','干旱'],
+['drug','药物'],['drum','鼓'],['duration','持续时间'],['duty','职责'],['eagerness','渴望'],['earnings','收入'],['earthquake','地震'],
+['ease','轻松'],['ecology','生态'],['economy','经济'],['edge','边缘'],['edition','版本'],['education','教育'],['effect','影响'],
+['efficiency','效率'],['effort','努力'],['election','选举'],['electricity','电'],['element','元素'],['elevator','电梯'],
+['embarrassment','尴尬'],['emergency','紧急'],['emotion','情感'],['emphasis','强调'],['employee','雇员'],['employer','雇主'],
+['employment','就业'],['encounter','遭遇'],['encouragement','鼓励'],['ending','结尾'],['enemy','敌人'],['energy','精力'],
+['engagement','订婚'],['engine','发动机'],['engineer','工程师'],['enjoyment','享受'],['enquiry','询问'],['entertainment','娱乐'],
+['enthusiasm','热情'],['entrance','入口'],['envelope','信封'],['environment','环境'],['episode','剧集'],['equality','平等'],
+['equipment','设备'],['error','错误'],['escape','逃跑'],['essay','散文'],['essence','本质'],['establishment','建立'],
+['estate','房地产'],['estimate','估计'],['evaluation','评估'],['evidence','证据'],['examination','检查'],['example','实例'],
+['exception','例外'],['exchange','交换'],['excitement','兴奋'],['excuse','借口'],['execution','执行'],['exercise','锻炼'],
+['exhibition','展览'],['existence','存在'],['exit','出口'],['expansion','扩张'],['expectation','期望'],['expense','费用'],
+['experience','经历'],['experiment','实验'],['expert','专家'],['explanation','解释'],['exploration','探索'],['explosion','爆炸'],
+['export','出口'],['exposure','暴露'],['expression','表达'],['extension','延伸'],['extent','程度'],['eye','眼睛'],
+['facility','设施'],['factor','因素'],['failure','失败'],['faith','信仰'],['fall','秋天'],['fame','名声'],['familiarity','熟悉'],
+['family','家庭'],['fancy','想象'],['fare','车费'],['fashion','时尚'],['fate','命运'],['fault','过错'],['favor','恩惠'],
+['fear','恐惧'],['feast','盛宴'],['feather','羽毛'],['feature','特征'],['fee','费用'],['feedback','反馈'],['feeling','感受'],
+['fellow','伙伴'],['female','女性'],['fence','栅栏'],['festival','节日'],['fever','发烧'],['fiction','小说'],['field','领域'],
+['fight','战斗'],['figure','数字'],['file','文件'],['film','电影'],['final','决赛'],['finance','金融'],['finding','发现'],
+['fire','火'],['firm','公司'],['fitness','健康'],['fix','困境'],['flag','旗帜'],['flame','火焰'],['flash','闪光'],['flavor','风味'],
+['flesh','肉体'],['flight','飞行'],['flood','洪水'],['floor','楼层'],['flow','流动'],['flower','花朵'],['flu','流感'],
+['focus','焦点'],['fog','雾'],['fold','折叠'],['folk','民间'],['food','食物'],['fool','傻瓜'],['foot','脚'],['force','力量'],
+['forecast','预报'],['forehead','前额'],['foreigner','外国人'],['forest','森林'],['forgiveness','宽恕'],['fork','叉子'],
+['form','形式'],['format','格式'],['formation','形成'],['fortune','财富'],['forum','论坛'],['foundation','基础'],['fountain','喷泉'],
+['fraction','分数'],['frame','框架'],['framework','框架'],['freedom','自由'],['freeze','冻结'],['frequency','频率'],['friend','朋友'],
+['friendship','友谊'],['fright','惊吓'],['front','前面'],['frontier','边境'],['frost','霜'],['fruit','水果'],['frustration','挫折'],
+['fuel','燃料'],['function','功能'],['fund','基金'],['funeral','葬礼'],['furniture','家具'],['future','将来'],['gain','收益'],
+['gallery','画廊'],['game','比赛'],['gap','差距'],['garbage','垃圾'],['garden','花园'],['gas','气体'],['gate','门'],['gaze','凝视'],
+['gear','齿轮'],['gender','性别'],['generation','一代'],['generosity','慷慨'],['genius','天才'],['gentleman','绅士'],
+['geography','地理'],['gesture','手势'],['ghost','幽灵'],['giant','巨人'],['gift','礼物'],['girl','女孩'],['glance','一瞥'],
+['glass','玻璃'],['glimpse','一瞥'],['globe','地球'],['glory','荣耀'],['glove','手套'],['goal','目标'],['goat','山羊'],
+['god','神'],['gold','黄金'],['golf','高尔夫'],['goodness','善良'],['goods','商品'],['government','政府'],['grade','等级'],
+['graduation','毕业'],['grain','谷物'],['grammar','语法'],['grandparent','祖辈'],['grant','拨款'],['grasp','理解'],
+['grass','草地'],['gratitude','感激'],['gravity','重力'],['greatness','伟大'],['greed','贪婪'],['greeting','问候'],['ground','场地'],
+['group','小组'],['growth','增长'],['guarantee','保证'],['guard','守卫'],['guess','猜测'],['guest','客人'],['guidance','指导'],
+['guide','向导'],['guilt','内疚'],['habit','习惯'],['haircut','理发'],['half','一半'],['hall','大厅'],['hand','帮助'],['handle','把手'],
+['happiness','幸福'],['harbor','港口'],['harm','伤害'],['harvest','收获'],['hate','憎恨'],['head','头部'],['headache','头痛'],
+['headline','标题'],['health','健康'],['hearing','听力'],['heart','心'],['heat','热'],['height','高度'],['help','帮助'],
+['hero','英雄'],['hesitation','犹豫'],['hint','暗示'],['history','历史'],['hobby','爱好'],['hold','抓握'],['hole','洞'],
+['holiday','假日'],['home','家'],['homeland','祖国'],['hometown','家乡'],['honesty','诚实'],['honey','蜂蜜'],['honor','荣誉'],
+['hope','希望'],['horizon','地平线'],['horror','恐怖'],['horse','马'],['hospital','医院'],['host','主人'],['hostess','女主人'],
+['hotel','旅馆'],['hour','小时'],['household','家庭'],['housewife','家庭主妇'],['housing','住房'],['human','人类'],['humor','幽默'],
+['hunger','饥饿'],['hunt','打猎'],['hurricane','飓风'],['hurry','匆忙'],['hurt','伤害'],['husband','丈夫'],['hydrogen','氢'],
+['ice','冰'],['idea','概念'],['identity','身份'],['idiot','白痴'],['illness','疾病'],['illusion','幻想'],['image','图像'],
+['imagination','想象'],['imitation','模仿'],['impact','影响'],['impatient','不耐烦'],['importance','重要性'],['impression','印象'],
+['improvement','改进'],['impulse','冲动'],['inability','无能'],['inaction','不作为'],['inadequacy','不足'],['incentive','激励'],
+['inch','英寸'],['incident','事件'],['income','收入'],['increase','增加'],['independence','独立'],['index','索引'],['indication','迹象'],
+['individual','个人'],['industry','工业'],['inequality','不平等'],['infection','感染'],['inflation','通胀'],['influence','影响'],
+['information','信息'],['ingredient','成分'],['inhabitant','居民'],['inheritance','继承'],['initial','首字母'],['initiative','主动'],
+['injection','注射'],['injury','伤害'],['injustice','不公'],['ink','墨水'],['inn','旅馆'],['innocence','无辜'],['innovation','创新'],
+['input','输入'],['inquiry','调查'],['insect','昆虫'],['insert','插入'],['insight','洞察'],['insistence','坚持'],['inspection','检查'],
+['inspiration','灵感'],['installation','安装'],['instance','实例'],['instinct','本能'],['institute','学院'],['institution','机构'],
+['instruction','指导'],['instructor','讲师'],['instrument','仪器'],['insurance','保险'],['intelligence','智力'],['intention','意图'],
+['interaction','互动'],['interest','利息'],['interference','干扰'],['interior','内部'],['interpreter','口译员'],['interval','间隔'],
+['intervention','干预'],['interview','采访'],['introduction','介绍'],['invasion','入侵'],['invention','发明'],['investigation','调查'],
+['investment','投资'],['invitation','邀请'],['involvement','参与'],['iron','铁'],['irony','讽刺'],['irrigation','灌溉'],['island','岛'],
+['issue','问题'],['item','项目'],['jacket','夹克'],['jail','监狱'],['jam','果酱'],['jar','罐子'],['jaw','下巴'],['jazz','爵士'],
+['jealousy','嫉妒'],['jeans','牛仔裤'],['jelly','果冻'],['jewel','宝石'],['jewelry','珠宝'],['job','工作'],['join','连接'],
+['joint','关节'],['joke','玩笑'],['journal','期刊'],['journalist','记者'],['journey','旅行'],['joy','欢乐'],['judge','法官'],
+['judgment','判断'],['juice','果汁'],['jump','跳跃'],['junction','交叉口'],['junior','晚辈'],['junk','垃圾'],['jury','陪审团'],
+['justice','正义'],['justification','辩护'],['kettle','水壶'],['key','关键'],['keyboard','键盘'],['kick','踢'],['kid','小孩'],
+['kidney','肾'],['kill','杀'],['kilometer','公里'],['kind','种类'],['kindergarten','幼儿园'],['kindness','善意'],['king','国王'],
+['kingdom','王国'],['kiss','吻'],['kit','工具包'],['kitchen','厨房'],['kite','风筝'],['kitten','小猫'],['knee','膝盖'],
+['knife','刀'],['knock','敲'],['knot','结'],['knowledge','知识'],['label','标签'],['labor','劳动'],['laboratory','实验室'],
+['lack','缺乏'],['ladder','梯子'],['lady','女士'],['lake','湖'],['lamb','羔羊'],['lamp','灯'],['land','陆地'],['landscape','风景'],
+['lane','小巷'],['language','语言'],['lap','一圈'],['laptop','笔记本电脑'],['laser','激光'],['last','最后'],['late','晚'],
+['laughter','笑'],['launch','发射'],['law','法律'],['lawn','草坪'],['lawyer','律师'],['layer','层'],['laziness','懒惰'],
+['leader','领袖'],['leadership','领导'],['leaf','叶子'],['league','联盟'],['leak','泄漏'],['lean','倾斜'],['leap','跳跃'],
+['learner','学习者'],['leather','皮革'],['leave','假期'],['lecture','讲座'],['left','左边'],['leg','腿'],['legacy','遗产'],
+['legend','传说'],['legislation','立法'],['leisure','闲暇'],['lemon','柠檬'],['length','长度'],['lesson','教训'],['letter','字母'],
+['level','等级'],['liability','责任'],['liberation','解放'],['liberty','自由'],['librarian','图书管理员'],['library','图书馆'],
+['license','许可证'],['lid','盖子'],['lie','谎言'],['life','生命'],['lifestyle','生活方式'],['lifetime','一生'],['lift','电梯'],
+['light','光线'],['lighthouse','灯塔'],['lightning','闪电'],['like','喜欢'],['likelihood','可能性'],['limb','肢体'],
+['limit','限制'],['line','线'],['link','链接'],['lion','狮子'],['lip','嘴唇'],['liquid','液体'],['list','清单'],['listener','听众'],
+['literature','文学'],['litter','垃圾'],['little','少许'],['livelihood','生计'],['liver','肝脏'],['living','生活'],['load','负载'],
+['loaf','一条面包'],['loan','贷款'],['lobby','大厅'],['local','本地'],['location','位置'],['lock','锁'],['logic','逻辑'],
+['loneliness','孤独'],['longing','渴望'],['look','看'],['loop','循环'],['loose','松开'],['lord','主'],['loss','损失'],
+['lottery','彩票'],['loudspeaker','扬声器'],['lounge','休息室'],['love','爱'],['lover','爱人'],['loyalty','忠诚'],['luck','运气'],
+['luggage','行李'],['lunch','午餐'],['lung','肺'],['luxury','奢侈'],['machine','机器'],['madam','女士'],['magazine','杂志'],
+['magic','魔法'],['magistrate','治安官'],['magnet','磁铁'],['mail','邮件'],['mainland','大陆'],['maintenance','维护'],
+['majority','多数'],['makeup','化妆'],['male','男性'],['mall','商场'],['man','男人'],['management','管理'],['manager','经理'],
+['manner','方式'],['mansion','大厦'],['manual','手册'],['manufacturer','制造商'],['map','地图'],['marble','大理石'],
+['march','行进'],['margin','边缘'],['mark','标记'],['market','市场'],['marriage','婚姻'],['marvel','奇迹'],['mask','面具'],
+['mass','大量'],['master','主人'],['match','比赛'],['mate','伙伴'],['material','材料'],['mathematics','数学'],['matter','事情'],
+['maturity','成熟'],['maximum','最大'],['mayor','市长'],['meadow','草地'],['meal','一餐'],['mean','意思'],['meaning','含义'],
+['means','手段'],['measure','措施'],['meat','肉'],['mechanic','机械师'],['mechanism','机制'],['medal','奖牌'],['media','媒体'],
+['medical','医疗'],['medicine','药'],['medium','媒介'],['meeting','会议'],['melody','旋律'],['member','成员'],['membership','会员'],
+['memory','记忆'],['mention','提及'],['menu','菜单'],['merchant','商人'],['mercy','仁慈'],['merit','优点'],['mess','混乱'],
+['message','信息'],['metal','金属'],['method','方法'],['middle','中间'],['midnight','午夜'],['might','力量'],['migration','迁移'],
+['mild','温和'],['mile','英里'],['military','军事'],['milk','牛奶'],['mill','磨坊'],['million','百万'],['mind','思想'],
+['mine','矿'],['mineral','矿物'],['minimum','最低'],['minister','部长'],['minority','少数'],['minute','分钟'],['miracle','奇迹'],
+['mirror','镜子'],['misery','痛苦'],['misfortune','不幸'],['misunderstanding','误解'],['mix','混合'],['mixture','混合物'],
+['mob','暴民'],['mobile','移动'],['mode','模式'],['model','模型'],['moderation','节制'],['modernization','现代化'],['modesty','谦虚'],
+['modification','修改'],['moisture','水分'],['moment','瞬间'],['money','钱'],['monitor','班长'],['monkey','猴子'],['monopoly','垄断'],
+['monster','怪物'],['month','月份'],['monument','纪念碑'],['mood','心情'],['moon','月亮'],['moral','道德'],['morning','早晨'],
+['mortgage','抵押'],['mosquito','蚊子'],['moss','苔藓'],['most','最多'],['mother','母亲'],['motion','运动'],['motive','动机'],
+['motor','马达'],['mount','山'],['mountain','山'],['mouse','老鼠'],['mouth','嘴'],['movement','运动'],['movie','电影'],
+['mud','泥'],['mug','杯子'],['multiple','倍数'],['multitude','众多'],['mum','妈妈'],['murder','谋杀'],['muscle','肌肉'],
+['museum','博物馆'],['mushroom','蘑菇'],['music','音乐'],['musician','音乐家'],['mustard','芥末'],['mystery','谜'],['myth','神话']
+]),
+
+/* ---------------- 初中 adj 200 ---------------- */
+...mk('j','adj',[
+['anxious','焦虑的'],['ashamed','羞愧的'],['available','可用的'],['aware','意识到的'],['basic','基本的'],['blank','空白的'],
+['bold','大胆的'],['brief','简短的'],['calm','平静的'],['casual','随意的'],['cautious','谨慎的'],['certain','确定的'],
+['cheerful','开朗的'],['complex','复杂的'],['confused','困惑的'],['constant','持续的'],['convenient','方便的'],
+['creative','有创造力的'],['cruel','残忍的'],['curious','好奇的'],['deaf','聋的'],['delicate','精致的'],['desperate','绝望的'],
+['diligent','勤奋的'],['direct','直接的'],['distant','遥远的'],['eager','渴望的'],['effective','有效的'],['efficient','高效的'],
+['elegant','优雅的'],['embarrassed','尴尬的'],['entire','全部的'],['equal','平等的'],['essential','必要的'],['exact','精确的'],
+['familiar','熟悉的'],['foolish','愚蠢的'],['fortunate','幸运的'],['frequent','频繁的'],['gentle','温柔的'],['genuine','真诚的'],
+['guilty','内疚的'],['harmful','有害的'],['humid','潮湿的'],['humorous','幽默的'],['ideal','理想的'],['ill','生病的'],
+['independent','独立的'],['innocent','无辜的'],['intelligent','有才智的'],['jealous','嫉妒的'],['junior','初级的'],
+['keen','敏锐的'],['lively','活泼的'],['lonely','孤独的'],['loyal','忠诚的'],['major','主要的'],['mature','成熟的'],
+['mental','精神的'],['mild','温和的'],['modest','谦虚的'],['native','本地的'],['normal','正常的'],['obvious','明显的'],
+['official','官方的'],['ordinary','普通的'],['original','原始的'],['painful','痛苦的'],['personal','个人的'],['physical','身体的'],
+['pleasant','愉快的'],['positive','积极的'],['possible','可能的'],['powerful','强大的'],['practical','实用的'],['precious','珍贵的'],
+['private','私人的'],['public','公共的'],['pure','纯净的'],['rare','稀有的'],['reasonable','合理的'],['regular','规则的'],
+['responsible','负责的'],['rude','粗鲁的'],['senior','高级的'],['sensitive','敏感的'],['severe','严重的'],['similar','相似的'],
+['single','单一的'],['social','社会的'],['solid','固体的'],['strict','严格的'],['successful','成功的'],['sudden','突然的'],
+['suitable','合适的'],['superior','优越的'],['talented','有天赋的'],['temporary','暂时的'],['tidy','整洁的'],['tiny','微小的'],
+['tough','艰难的'],['traditional','传统的'],['typical','典型的'],['unique','独特的'],['unusual','不寻常的'],['usual','通常的'],
+['valuable','有价值的'],['various','各种各样的'],['violent','暴力的'],['visible','可见的'],['weird','奇怪的'],['wild','野生的'],
+['willing','愿意的'],['wooden','木制的'],['abstract','抽象的'],['accurate','准确的'],['active','积极的'],['actual','实际的'],
+['adequate','充足的'],['advanced','先进的'],['aggressive','攻击性的'],['agricultural','农业的'],['alike','相似的'],
+['alive','活着的'],['alternative','替代的'],['ambitious','有雄心的'],['amused','被逗乐的'],['annual','年度的'],
+['anonymous','匿名的'],['apparent','明显的'],['appropriate','合适的'],['artificial','人造的'],['attractive','有吸引力的'],
+['automatic','自动的'],['awkward','尴尬的'],['bare','赤裸的'],['beneficial','有益的'],['biological','生物的'],
+['bitter','痛苦的'],['blind','盲的'],['brave','勇敢的'],['brilliant','杰出的'],['broad','宽阔的'],['casual','随便的'],
+['cautious','小心的'],['ceaseless','不停的'],['central','中心的'],['cheap','廉价的'],['chemical','化学的'],['chief','首要的'],
+['civil','公民的'],['classic','经典的'],['clean','清洁的'],['clear','清楚的'],['clever','机灵的'],['clinical','临床的'],
+['close','接近的'],['cloudy','阴天的'],['clumsy','笨拙的'],['coastal','沿海的'],['colorful','多彩的'],['comfortable','舒适的'],
+['comic','滑稽的'],['commercial','商业的'],['common','普遍的'],['compact','紧凑的'],['competitive','竞争的'],['complete','完全的'],
+['complicated','复杂的'],['concerned','关心的'],['concrete','具体的'],['confident','自信的'],['conscious','有意识的'],
+['conservative','保守的'],['considerate','体贴的'],['consistent','一致的'],['contemporary','当代的'],['content','满足的'],
+['continuous','连续的'],['contradictory','矛盾的'],['controversial','有争议的'],['convenient','便捷的'],['cool','冷静的'],
+['cooperative','合作的'],['courageous','勇敢的'],['crazy','疯狂的'],['critical','批判的'],['crowded','拥挤的'],['cultural','文化的'],
+['curious','求知的'],['current','当前的'],['cute','可爱的'],['daily','日常的'],['damp','潮湿的'],['dangerous','危险的'],
+['dear','亲爱的'],['decent','体面的'],['decisive','果断的'],['deep','深奥的'],['delicious','美味的'],['democratic','民主的'],
+['dense','稠密的'],['dependent','依赖的'],['deserted','荒芜的'],['desirable','令人向往的'],['desperate','拼命的'],['detailed','详细的'],
+['different','不同的'],['digital','数字的'],['diligent','勤勉的'],['dirty','下流的'],['disabled','残疾的'],['disappointed','失望的'],
+['disastrous','灾难性的'],['disciplinary','纪律的'],['distant','冷淡的'],['distinct','明显的'],['distinguished','卓越的'],
+['distressed','痛苦的'],['diverse','多样的'],['domestic','国内的'],['dominant','占优势的'],['double','双倍的'],['doubtful','可疑的'],
+['downstairs','楼下的'],['dramatic','戏剧性的'],['drunk','醉的'],['dull','枯燥的'],['dumb','哑的'],['durable','耐用的'],
+['dusty','多尘的'],['dynamic','有活力的'],['earnest','认真的'],['easygoing','随和的'],['economic','经济的'],['educated','受过教育的'],
+['effective','有效的'],['elderly','年长的'],['electric','电的'],['electronic','电子的'],['elementary','初步的'],['eligible','合格的'],
+['embarrassing','令人尴尬的'],['emotional','情感的'],['employed','被雇用的'],['empty','空虚的'],['endangered','濒危的'],
+['endless','无尽的'],['energetic','精力充沛的'],['enjoyable','愉快的'],['enormous','巨大的'],['entertaining','有趣的'],
+['enthusiastic','热情的'],['environmental','环境的'],['equal','公平的'],['equipped','装备好的'],['essential','核心的'],
+['eternal','永恒的'],['ethnic','种族的'],['eventual','最终的'],['everyday','日常的'],['evident','明显的'],['exact','严谨的'],
+['exaggerated','夸张的'],['excellent','杰出的'],['exceptional','异常的'],['excessive','过度的'],['excited','激动的'],
+['exclusive','独有的'],['exhausted','筋疲力尽的'],['existing','现存的'],['expensive','奢侈的'],['experienced','有经验的'],
+['experimental','实验的'],['explicit','明确的'],['exotic','异国的'],['external','外部的'],['extra','额外的'],['extraordinary','非凡的'],
+['extreme','极端的'],['faint','微弱的'],['fair','公平的'],['faithful','忠实的'],['false','虚伪的'],['familiar','通晓的'],
+['fancy','花哨的'],['fantastic','极好的'],['fascinating','迷人的'],['fashionable','时髦的'],['fast','迅速的'],['fatal','致命的'],
+['favorable','有利的'],['favorite','最喜爱的'],['fearful','可怕的'],['feasible','可行的'],['federal','联邦的'],['feeble','虚弱的'],
+['feminine','女性的'],['fertile','肥沃的'],['fierce','凶猛的'],['final','最终的'],['financial','财务的'],['fine','精美的'],
+['finite','有限的'],['firm','坚固的'],['fit','合适的'],['fixed','固定的'],['flexible','灵活的'],['fluent','流利的'],
+['foggy','模糊的'],['fond','喜爱的'],['foolish','傻的'],['forced','被迫的'],['foreign','外国的'],['formal','正式的'],
+['former','以前的'],['fortunate','侥幸的'],['frank','坦率的'],['free','自由的'],['frequent','时常的'],['fresh','清新的'],
+['friendly','亲切的'],['frightened','受惊的'],['frozen','冰冻的'],['fruitful','富有成效的'],['full','充满的'],['fundamental','基本的'],
+['funny','有趣的'],['furious','狂怒的'],['future','未来的'],['generous','大方的'],['gentle','文雅的'],['genuine','真正的'],
+['giant','巨大的'],['glad','高兴的'],['global','全球的'],['golden','金色的'],['good','良好的'],['graceful','优雅的'],
+['gradual','逐渐的'],['grammatical','语法的'],['grand','宏伟的'],['grateful','感激的'],['grave','严重的'],['great','了不起的'],
+['greedy','贪婪的'],['green','环保的'],['gross','总的'],['guilty','有罪的'],['handsome','英俊的'],['handy','方便的'],
+['happy','幸福的'],['hard','艰难的'],['harmful','有害的'],['harmless','无害的'],['harsh','严厉的'],['healthy','健康的'],
+['hearty','衷心的'],['heavy','繁重的'],['helpful','有帮助的'],['helpless','无助的'],['hidden','隐藏的'],['high','高级的'],
+['historic','历史性的'],['historical','历史的'],['holy','神圣的'],['homeless','无家可归的'],['honest','正直的'],['hopeful','有希望的'],
+['hopeless','绝望的'],['horrible','恐怖的'],['hostile','敌对的'],['hot','热门的'],['huge','庞大的'],['human','人类的'],
+['humble','谦逊的'],['humid','湿热的'],['humorous','诙谐的'],['hungry','渴望的'],['hunting','打猎的'],['hurt','受伤的']
+])
+
+];
+
+/* 词库统计 */
+const P_WORDS = WORDS.filter(w => w.lv === 'p');
+const J_WORDS = WORDS;
+
+/* =========================================================
+   2. 持久化
+   ========================================================= */
+const STORAGE_KEY = 'wordescape_v4';
+const save = {
+  wrongBook: {},
+  level: 1,
+  bestCombo: 0,
+  settings: { gyro: true, sens: 3, voice: false, pool: 'j' }
+};
+
+function loadSave(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw){
+      const obj = JSON.parse(raw);
+      if (obj.wrongBook) save.wrongBook = obj.wrongBook;
+      if (typeof obj.level === 'number') save.level = obj.level;
+      if (typeof obj.bestCombo === 'number') save.bestCombo = obj.bestCombo;
+      if (obj.settings) Object.assign(save.settings, obj.settings);
+    }
+  } catch(e){}
+}
+function persist(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch(e){}
+}
+
+const wrongBook = new Set();
+const wrongStats = {};
+
+function loadWrongBook(){
+  wrongBook.clear();
+  for (const en in wrongStats) delete wrongStats[en];
+  for (const en in save.wrongBook){
+    wrongBook.add(en);
+    wrongStats[en] = save.wrongBook[en];
+  }
+}
+function persistWrongBook(){
+  save.wrongBook = {};
+  for (const en of wrongBook){
+    save.wrongBook[en] = wrongStats[en] || { count:1, streak:0, lastWrong:Date.now() };
+  }
+  persist();
+}
+function addWrong(en){
+  wrongBook.add(en);
+  const st = wrongStats[en] || { count:0, streak:0, lastWrong:0 };
+  st.count++; st.streak = 0; st.lastWrong = Date.now();
+  wrongStats[en] = st;
+  persistWrongBook();
+}
+function markCorrect(en){
+  if (!wrongBook.has(en)) return;
+  const st = wrongStats[en]; if (!st) return;
+  st.streak = (st.streak || 0) + 1;
+  if (st.streak >= 3){ wrongBook.delete(en); delete wrongStats[en]; }
+  persistWrongBook();
+}
+function wordWeight(w){
+  if (!wrongBook.has(w.en)) return 1;
+  const st = wrongStats[w.en]; if (!st) return 1;
+  const days = (Date.now() - (st.lastWrong || Date.now())) / 86400000;
+  const recency = Math.max(0.3, 1 - days / 7);
+  const base = 1 + Math.min(st.count || 1, 5) * 0.7;
+  const streakFactor = (st.streak || 0) >= 2 ? 0.4 : 1;
+  return base * recency * streakFactor;
+}
+
+/* =========================================================
+   3. 全局状态
+   ========================================================= */
+const LEVEL_COUNT = 50;
+const SCORE_PER_WORD = 2;
+const PASS_SCORE = 70;
+const EXCELLENT_SCORE = 90;
+const PERFECT_SCORE = 100;
+
+let lastLevelWords = new Set();
+let paused = false;
+
+const G = {
+  running:false, time:0, speed:10, interval:35,
+  level:1, levelQueue:[], levelIndex:0, levelResolved:0,
+  levelCorrect:0, levelWrong:0, levelSkipped:0, levelScore:0, levelWrongWords:[],
+  lane:1, lanePos:1, playerY:0, vy:0, jumping:false,
+  combo:0, bestCombo:0,
+  gates:[], spawnAcc:0, flashT:0, flashCol:'#4ade80',
+  levelEnding:false, endTimer:0
+};
+
+/* =========================================================
+   4. 相机
+   ========================================================= */
+const zPlayer = 20, camY = 3, Z_FAR = 190, Z_NEAR = 3;
+let f, horizonY, sPlayer, laneW;
+
+function computeCamera(){
+  horizonY = H * 0.34;
+  sPlayer  = 0.115 * H;
+  f        = sPlayer * zPlayer;
+  laneW    = Math.max((0.29 * W) / sPlayer, 1.0);
+}
+
+/* =========================================================
+   5. 关卡与题目
+   ========================================================= */
+const SPAWN_Z = 140, JUMP_V = 10.5, GRAVITY = 26, SKIP_Y = 0.90;
+
+function shuffle(a){
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function levelSpeed(lv){ return Math.min(16, 10 + (lv - 1) * 0.6); }
+function levelInterval(lv){ return Math.max(26, 35 - (lv - 1) * 1.5); }
+
+function activePool(){
+  return save.settings.pool === 'p' ? P_WORDS : J_WORDS;
+}
+
+function buildLevelQueue(){
+  const N = LEVEL_COUNT;
+  const pool = activePool();
+
+  const weighted = pool.map(w => {
+    let wt = wordWeight(w);
+    if (lastLevelWords.has(w.en)) wt *= 0.15;
+    return { w, wt };
+  });
+
+  const wrongPool  = weighted.filter(o => wrongBook.has(o.w.en));
+  const normalPool = weighted.filter(o => !wrongBook.has(o.w.en));
+  const maxWrong   = Math.min(wrongPool.length, Math.floor(N * 0.5));
+
+  const picked = [];
+  const pickedEn = new Set();
+
+  function weightedPick(arr, count){
+    const avail = arr.filter(o => !pickedEn.has(o.w.en));
+    for (let k = 0; k < count && avail.length > 0; k++){
+      let total = 0;
+      for (const o of avail) total += o.wt;
+      if (total <= 0) break;
+      let r = Math.random() * total;
+      let idx = 0;
+      for (let i = 0; i < avail.length; i++){
+        r -= avail[i].wt;
+        if (r <= 0){ idx = i; break; }
+        idx = i;
+      }
+      const chosen = avail.splice(idx, 1)[0];
+      picked.push(chosen.w);
+      pickedEn.add(chosen.w.en);
+    }
+  }
+
+  weightedPick(wrongPool, maxWrong);
+  weightedPick(normalPool, N - picked.length);
+  if (picked.length < N) weightedPick(weighted, N - picked.length);
+
+  let guard = 0;
+  while (picked.length < N && guard++ < 3000){
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    if (!pickedEn.has(w.en)){ picked.push(w); pickedEn.add(w.en); }
+  }
+  return shuffle(picked);
+}
+
+function pickQuestion(word){
+  const wrongs = [];
+  const usedZh = new Set([word.zh]);
+  const usedEn = new Set([word.en]);
+
+  function ok(w){
+    if (usedZh.has(w.zh)) return false;
+    if (usedEn.has(w.en)) return false;
+    if (w.pos === word.pos && w.zh === word.zh) return false;
+    return true;
+  }
+
+  const samePos = [], otherPos = [];
+  for (const w of activePool()){
+    if (w.en === word.en) continue;
+    if (w.pos === word.pos){ if (ok(w)) samePos.push(w); }
+    else { if (ok(w)) otherPos.push(w); }
+  }
+  shuffle(samePos); shuffle(otherPos);
+
+  for (const w of samePos.concat(otherPos)){
+    if (wrongs.length >= 2) break;
+    wrongs.push(w.zh); usedZh.add(w.zh); usedEn.add(w.en);
+  }
+  let guard = 0;
+  while (wrongs.length < 2 && guard++ < 2000){
+    const w = activePool()[Math.floor(Math.random() * activePool().length)];
+    if (!usedZh.has(w.zh) && w.en !== word.en){ wrongs.push(w.zh); usedZh.add(w.zh); }
+  }
+  return { en:word.en, correct:word.zh, wrongs };
+}
+
+function spawnGate(z, word){
+  const q = pickQuestion(word);
+  const correctLane = Math.floor(Math.random() * 3);
+  const signs = [null, null, null];
+  signs[correctLane] = { text:q.correct, correct:true };
+  let k = 0;
+  for (let i = 0; i < 3; i++){
+    if (signs[i] === null) signs[i] = { text:q.wrongs[k++], correct:false };
+  }
+  G.gates.push({ z, wordEn:word.en, wordZh:word.zh, signs, resolved:false });
+}
+
+function currentGate(){
+  let best = null;
+  for (const g of G.gates){
+    if (!g.resolved && (!best || g.z < best.z)) best = g;
+  }
+  return best;
+}
+
+/* =========================================================
+   6. 关卡流程
+   ========================================================= */
+function startLevel(n){
+  G.level = n;
+  G.speed = levelSpeed(n);
+  G.interval = levelInterval(n);
+
+  G.levelQueue = buildLevelQueue();
+  G.levelIndex = 0;
+  G.levelResolved = 0;
+  G.levelCorrect = 0;
+  G.levelWrong = 0;
+  G.levelSkipped = 0;
+  G.levelScore = 0;
+  G.levelWrongWords = [];
+
+  G.combo = 0;
+  G.gates = [];
+  G.spawnAcc = 0;
+  G.lane = 1; G.lanePos = 1;
+  G.playerY = 0; G.vy = 0; G.jumping = false;
+  G.levelEnding = false; G.endTimer = 0;
+  G.flashT = 0;
+  $flash.style.opacity = '0';
+  paused = false;
+
+  save.level = n; persist();
+
+  for (let i = 0; i < 3 && G.levelIndex < G.levelQueue.length; i++){
+    spawnGate(SPAWN_Z - i * G.interval, G.levelQueue[G.levelIndex++]);
+  }
+
+  document.getElementById('resultModal').classList.add('hide');
+  document.getElementById('pauseModal').classList.add('hide');
+  $start.classList.add('hide');
+  $pauseBtn.classList.add('on');
+  G.running = true;
+  updateHUD();
+}
+
+function resolveGate(g){
+  G.levelResolved++;
+  const skipped = G.playerY > SKIP_Y;
+
+  if (skipped){
+    G.levelSkipped++;
+    G.combo = 0;
+    addWrong(g.wordEn);
+    G.levelWrongWords.push({ en:g.wordEn, zh:g.wordZh });
+    G.flashCol = 'rgba(255,200,60,1)'; G.flashT = 0.6;
+    beep(440, 0.15, 'sine', 0.10);
+  } else {
+    const sign = g.signs[G.lane];
+    if (sign && sign.correct){
+      G.levelScore += SCORE_PER_WORD;
+      G.levelCorrect++;
+      G.combo++;
+      if (G.combo > G.bestCombo) G.bestCombo = G.combo;
+      if (G.combo > (save.bestCombo || 0)){ save.bestCombo = G.combo; persist(); }
+      markCorrect(g.wordEn);
+      G.flashCol = 'rgba(90,230,140,1)'; G.flashT = 1;
+      beep(880, 0.12, 'triangle', 0.12);
+    } else {
+      G.levelWrong++;
+      G.combo = 0;
+      addWrong(g.wordEn);
+      G.levelWrongWords.push({ en:g.wordEn, zh:g.wordZh });
+      showToast(g.wordEn, g.wordZh);
+      speak(g.wordEn);
+      G.flashCol = 'rgba(255,80,80,1)'; G.flashT = 1;
+      beep(200, 0.28, 'sawtooth', 0.10);
+    }
+  }
+
+  $word.classList.remove('boom');
+  void $word.offsetWidth;
+  $word.classList.add('boom');
+
+  if (G.levelResolved >= LEVEL_COUNT && !G.levelEnding){
+    G.levelEnding = true; G.endTimer = 0.7;
+  }
+}
+
+function showLevelResult(){
+  const s = G.levelScore;
+  let rating, cls;
+  if (s >= PERFECT_SCORE)        { rating = '完美';     cls = 'perfect'; }
+  else if (s >= EXCELLENT_SCORE) { rating = '优秀';     cls = 'great';   }
+  else if (s >= PASS_SCORE)      { rating = '闯关成功'; cls = 'pass';    }
+  else                           { rating = '挑战失败'; cls = 'fail';    }
+
+  const passed = s >= PASS_SCORE;
+  const totalAnswered = G.levelCorrect + G.levelWrong + G.levelSkipped;
+  const rate = totalAnswered > 0 ? Math.round(G.levelCorrect / totalAnswered * 100) : 0;
+
+  const wrongList = G.levelWrongWords.slice(0, 8).map(w => `${w.en}(${w.zh})`).join('、');
+  const more = G.levelWrongWords.length > 8 ? ` 等 ${G.levelWrongWords.length} 个` : '';
+
+  const card = document.getElementById('resultCard');
+  card.innerHTML = `
+    <div class="res-title">第 ${G.level} 关 · ${save.settings.pool === 'p' ? '小学词库' : '初中词库'}</div>
+    <div class="res-score ${cls}">${s}<small>/100</small></div>
+    <div class="res-rating ${cls}">${rating}</div>
+    <div class="res-detail">
+      ✅ 正确 ${G.levelCorrect} &nbsp;·&nbsp; ❌ 错误 ${G.levelWrong} &nbsp;·&nbsp; ⏭ 跳过 ${G.levelSkipped}
+    </div>
+    <div class="res-rate">本关正确率 ${rate}%</div>
+    ${G.levelWrongWords.length ? `<div class="res-wrong">本关错词：${wrongList}${more}</div>` : ''}
+    <div class="res-actions">
+      ${passed
+        ? `<button class="btn-primary" id="nextLevelBtn">进入第 ${G.level + 1} 关 →</button>`
+        : `<button class="btn-primary" id="retryBtn">重玩本关</button>`}
+      <button class="btn-secondary" id="wbFromResult">📕 查看错题本</button>
+    </div>
+  `;
+  document.getElementById('resultModal').classList.remove('hide');
+
+  const nextBtn = document.getElementById('nextLevelBtn');
+  if (nextBtn) nextBtn.addEventListener('click', () => startLevel(G.level + 1));
+  const retryBtn = document.getElementById('retryBtn');
+  if (retryBtn) retryBtn.addEventListener('click', () => startLevel(G.level));
+  document.getElementById('wbFromResult').addEventListener('click', openWrongBook);
+
+  lastLevelWords = new Set(G.levelQueue.map(w => w.en));
+}
+
+/* =========================================================
+   7. 提示 / 音效 / 语音
+   ========================================================= */
+let toastTimer = null;
+function showToast(en, zh){
+  $toast.innerHTML = `❌ ${en}<small>正确答案：${zh}</small>`;
+  $toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove('show'), 1600);
+}
+
+let audioCtx = null;
+function ensureAudio(){
+  if (!audioCtx){
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function beep(freq, dur, type, vol){
+  if (!audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e){}
+}
+function speak(text){
+  if (!save.settings.voice || !window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.85; u.volume = 0.9;
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+
+/* =========================================================
+   8. 输入
+   ========================================================= */
+function moveLane(dir){
+  if (!G.running || paused) return;
+  const nl = G.lane + dir;
+  if (nl < 0 || nl > 2) return;
+  G.lane = nl;
+}
+function doJump(){
+  if (!G.running || paused || G.jumping) return;
+  G.jumping = true; G.vy = JUMP_V;
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft'  || k === 'a' || k === 'A'){ e.preventDefault(); moveLane(-1); }
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D'){ e.preventDefault(); moveLane(1); }
+  else if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W'){ e.preventDefault(); doJump(); }
+  else if (k === 'Escape' || k === 'p' || k === 'P'){ e.preventDefault(); togglePause(); }
+});
+
+function bindBtn(el, fn){
+  el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindBtn(document.getElementById('btnLeft'),  () => moveLane(-1));
+bindBtn(document.getElementById('btnRight'), () => moveLane(1));
+bindBtn(document.getElementById('btnJump'),  () => doJump());
+
+let swipeStart = null;
+canvas.addEventListener('pointerdown', e => { swipeStart = { x:e.clientX, y:e.clientY }; });
+canvas.addEventListener('pointerup', e => {
+  if (!swipeStart) return;
+  const dx = e.clientX - swipeStart.x;
+  const dy = e.clientY - swipeStart.y;
+  if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+  else if (dy < -42) doJump();
+  swipeStart = null;
+});
+canvas.addEventListener('pointercancel', () => { swipeStart = null; });
+document.addEventListener('touchmove', e => { e.preventDefault(); }, { passive:false });
+
+/* 陀螺仪 */
+let tiltState = 0, lastBeta = null, lastBetaT = 0, jumpLock = 0, gyroAlive = false;
+
+function tiltThreshold(){
+  const s = save.settings.sens || 3;
+  return [20, 16, 13, 10, 8][s - 1];
+}
+function onDeviceOrientation(e){
+  if (!save.settings.gyro) return;
+  if (e.gamma === null || e.gamma === undefined) return;
+  gyroAlive = true;
+  const gamma = e.gamma, beta = e.beta || 0;
+  const TILT_IN = tiltThreshold();
+  const TILT_OUT = Math.max(3, TILT_IN - 7);
+
+  if (gamma > TILT_IN && tiltState !== 1){ tiltState = 1; moveLane(1); }
+  else if (gamma < -TILT_IN && tiltState !== -1){ tiltState = -1; moveLane(-1); }
+  else if (Math.abs(gamma) < TILT_OUT){ tiltState = 0; }
+
+  const now = performance.now();
+  if (lastBeta !== null){
+    const dt = now - lastBetaT;
+    if (dt > 0 && dt < 130){
+      const rate = (beta - lastBeta) / dt * 1000;
+      if (Math.abs(rate) > 300 && now - jumpLock > 480){ jumpLock = now; doJump(); }
+    }
+  }
+  lastBeta = beta; lastBetaT = now;
+}
+async function initGyro(){
+  if (!save.settings.gyro) return;
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res === 'granted') window.addEventListener('deviceorientation', onDeviceOrientation, true);
+    } else if (window.DeviceOrientationEvent){
+      window.addEventListener('deviceorientation', onDeviceOrientation, true);
+    }
+  } catch(err){}
+}
+
+/* =========================================================
+   9. 暂停
+   ========================================================= */
+function togglePause(){
+  if (!G.running) return;
+  paused = !paused;
+  if (paused) document.getElementById('pauseModal').classList.remove('hide');
+  else document.getElementById('pauseModal').classList.add('hide');
+}
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('click', () => {
+  paused = false;
+  document.getElementById('pauseModal').classList.add('hide');
+});
+document.getElementById('quitBtn').addEventListener('click', () => {
+  paused = false; G.running = false;
+  $pauseBtn.classList.remove('on');
+  document.getElementById('pauseModal').classList.add('hide');
+  $start.classList.remove('hide');
+  refreshStartBtn();
+});
+
+/* =========================================================
+   10. 更新
+   ========================================================= */
+function update(dt){
+  G.time += dt;
+  const d = G.speed * dt;
+  G.lanePos += (G.lane - G.lanePos) * Math.min(1, dt * 13);
+
+  if (G.jumping){
+    G.vy -= GRAVITY * dt;
+    G.playerY += G.vy * dt;
+    if (G.playerY <= 0){ G.playerY = 0; G.vy = 0; G.jumping = false; }
+  }
+
+  for (const g of G.gates){
+    g.z -= d;
+    if (!g.resolved && g.z <= zPlayer){ g.resolved = true; resolveGate(g); }
+  }
+  G.gates = G.gates.filter(g => g.z > -6);
+
+  if (G.levelIndex < G.levelQueue.length){
+    G.spawnAcc += d;
+    while (G.spawnAcc >= G.interval && G.levelIndex < G.levelQueue.length){
+      G.spawnAcc -= G.interval;
+      spawnGate(SPAWN_Z, G.levelQueue[G.levelIndex++]);
+    }
+  }
+
+  if (G.flashT > 0){
+    G.flashT = Math.max(0, G.flashT - dt * 2.6);
+    $flash.style.opacity = (G.flashT * 0.42).toFixed(3);
+    $flash.style.background = G.flashCol;
+  } else if ($flash.style.opacity !== '0'){ $flash.style.opacity = '0'; }
+
+  if (G.levelEnding){
+    G.endTimer -= dt;
+    if (G.endTimer <= 0){
+      G.levelEnding = false; G.running = false;
+      $pauseBtn.classList.remove('on');
+      showLevelResult();
+    }
+  }
+  updateHUD();
+}
+
+function updateHUD(){
+  $score.textContent = G.levelScore;
+  $correct.textContent = G.levelCorrect;
+  $wrong.textContent = G.levelWrong;
+  $skipped.textContent = G.levelSkipped;
+  $combo.textContent = G.combo;
+  $best.textContent = G.bestCombo;
+  $levelNum.textContent = G.level;
+  $progress.textContent = G.levelResolved;
+
+  const g = currentGate();
+  const w = g ? g.wordEn : '—';
+  if ($word.textContent !== w) $word.textContent = w;
+}
+
+/* =========================================================
+   11. 渲染
+   ========================================================= */
+const LANE_LIGHT = ['#ff7b7b', '#ffd93d', '#4ade80'];
+const LANE_DARK  = ['#e25c5c', '#e6c22e', '#3cb96a'];
+
+let city = [];
+function generateCity(){
+  city = [];
+  let seed = 20240607;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  let x = -30;
+  while (x < W + 40){
+    const bw = 24 + rnd() * 52;
+    const bh = 38 + rnd() * (H * 0.24);
+    const tint = rnd();
+    const wins = [];
+    const cols = Math.max(1, Math.floor(bw / 12));
+    const rows = Math.max(1, Math.floor(bh / 16));
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++)
+      if (rnd() > 0.45) wins.push([c, r]);
+    city.push({ x, w:bw, h:bh, tint, wins, cols, rows });
+    x += bw + 4 + rnd() * 14;
+  }
+}
+
+function drawSky(){
+  const grd = ctx.createLinearGradient(0, 0, 0, horizonY + 60);
+  grd.addColorStop(0, '#2f7fd0'); grd.addColorStop(0.55, '#79c2ef'); grd.addColorStop(1, '#cdeaff');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, horizonY + 60);
+
+  const sx = W * 0.78, sy = horizonY * 0.30;
+  const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, H * 0.22);
+  rg.addColorStop(0, 'rgba(255,245,200,0.95)');
+  rg.addColorStop(0.35, 'rgba(255,235,160,0.35)');
+  rg.addColorStop(1, 'rgba(255,235,160,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, horizonY + 60);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  const clouds = [[W*0.14,H*0.085,1.00],[W*0.70,H*0.055,0.72],[W*0.44,H*0.150,0.55],[W*0.92,H*0.175,0.62]];
+  for (const [cx, cy, sc] of clouds){
+    const r = 26 * sc;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.arc(cx + r*0.92, cy + r*0.22, r*0.80, 0, Math.PI*2);
+    ctx.arc(cx - r*0.92, cy + r*0.16, r*0.74, 0, Math.PI*2);
+    ctx.arc(cx + r*0.30, cy - r*0.42, r*0.68, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawCity(){
+  for (const b of city){
+    const y = horizonY - b.h;
+    const lit = 46 + b.tint * 16;
+    ctx.fillStyle = `hsl(212, 28%, ${lit}%)`;
+    ctx.fillRect(b.x, y, b.w, b.h + 4);
+    ctx.fillStyle = 'hsla(210, 40%, 78%, 0.22)';
+    ctx.fillRect(b.x, y, b.w, 2.5);
+    ctx.fillStyle = 'rgba(255, 232, 150, 0.55)';
+    const cw = b.w / b.cols, ch = b.h / b.rows;
+    for (const [c, r] of b.wins)
+      ctx.fillRect(b.x + c*cw + cw*0.28, y + r*ch + ch*0.26, cw*0.44, ch*0.42);
+  }
+}
+
+function drawGround(){
+  const grd = ctx.createLinearGradient(0, horizonY, 0, H);
+  grd.addColorStop(0, '#8ba7c2'); grd.addColorStop(0.35, '#5f7d9c'); grd.addColorStop(1, '#3c5570');
+  ctx.fillStyle = grd; ctx.fillRect(0, horizonY, W, H - horizonY);
+}
+
+function drawRoad(){
+  const step = 4;
+  const halfTotal = laneW * 1.5;
+  for (let z = Z_FAR; z > Z_NEAR; z -= step){
+    const zf = z, zn = Math.max(z - step, Z_NEAR);
+    if (zn >= zf) continue;
+    const sN = f / zn, sF = f / zf;
+    const yN = horizonY + camY * sN, yF = horizonY + camY * sF;
+    const even = (Math.floor(z / step) % 2 === 0);
+
+    for (const side of [-1, 1]){
+      const bx = side * (halfTotal + 0.06);
+      const xN = W/2 + bx * sN, xF = W/2 + bx * sF;
+      const yNT = horizonY + (camY - 0.55) * sN, yFT = horizonY + (camY - 0.55) * sF;
+      ctx.beginPath();
+      ctx.moveTo(xN, yN); ctx.lineTo(xF, yF); ctx.lineTo(xF, yFT); ctx.lineTo(xN, yNT);
+      ctx.closePath();
+      ctx.fillStyle = even ? '#ffffff' : '#e84848';
+      ctx.fill();
+    }
+    for (let i = 0; i < 3; i++){
+      const cx = (i - 1) * laneW;
+      const xL = cx - laneW * 0.5, xR = cx + laneW * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(W/2 + xL * sN, yN); ctx.lineTo(W/2 + xR * sN, yN);
+      ctx.lineTo(W/2 + xR * sF, yF); ctx.lineTo(W/2 + xL * sF, yF);
+      ctx.closePath();
+      ctx.fillStyle = even ? LANE_LIGHT[i] : LANE_DARK[i];
+      ctx.fill();
+    }
+  }
+}
+
+function drawFog(){
+  const g = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + H * 0.16);
+  g.addColorStop(0, 'rgba(196, 228, 255, 0.94)');
+  g.addColorStop(0.45, 'rgba(196, 228, 255, 0.42)');
+  g.addColorStop(1, 'rgba(196, 228, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, horizonY - 12, W, H * 0.20);
+}
+
+function rr(c, x, y, w, h, r){
+  r = Math.min(r, Math.abs(w)/2, Math.abs(h)/2);
+  if (typeof c.roundRect === 'function'){ c.beginPath(); c.roundRect(x, y, w, h, r); return; }
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawGate(g){
+  const z = Math.max(g.z, 2.4);
+  const s = f / z;
+  const wWorld = laneW * 0.95;
+  const hWorld = wWorld * 0.72;
+
+  for (let i = 0; i < 3; i++){
+    const sign = g.signs[i];
+    const cx = (i - 1) * laneW;
+    const sx = W/2 + cx * s;
+    const baseY = horizonY + camY * s;
+    const w = wWorld * s, h = hWorld * s;
+    const topY = baseY - h;
+
+    if (sx + w < -40 || sx - w > W + 40) continue;
+    if (h < 6) continue;
+    const r = Math.min(w, h) * 0.20;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = Math.min(18, h * 0.28);
+    ctx.shadowOffsetY = Math.min(6, h * 0.08);
+    rr(ctx, sx - w/2, topY, w, h, r);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.restore();
+
+    rr(ctx, sx - w/2, topY, w, h, r);
+    ctx.lineWidth = Math.max(1.6, w * 0.045);
+    ctx.strokeStyle = '#3b82f6'; ctx.stroke();
+
+    ctx.save();
+    rr(ctx, sx - w/2, topY, w, h, r);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(59,130,246,0.10)';
+    ctx.fillRect(sx - w/2, topY, w, h * 0.42);
+    ctx.restore();
+
+    const text = sign.text;
+    let fs = Math.min(h * 0.50, w * 0.34);
+    if (fs < 5) continue;
+    ctx.font = `800 ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+    const tw = ctx.measureText(text).width;
+    if (tw > w * 0.86){
+      fs *= (w * 0.86) / tw;
+      ctx.font = `800 ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#17346b';
+    ctx.fillText(text, sx, topY + h * 0.5);
+  }
+}
+
+function drawPlayerObj(){
+  const s = f / zPlayer;
+  const cx = W/2 + (G.lanePos - 1) * laneW * s;
+  const baseY = horizonY + camY * s;
+
+  ctx.save();
+  ctx.globalAlpha = 0.30 * Math.max(0.25, 1 - G.playerY * 0.35);
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, 0.40 * s, 0.11 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  drawRunner(cx, baseY, s, G.time, G.playerY);
+}
+
+function drawRunner(cx, baseY, u, t, jumpY){
+  ctx.save();
+  ctx.translate(cx, baseY - jumpY * u);
+  ctx.scale(u, -u);
+  const swing = Math.sin(t * 14);
+
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 0.13; ctx.strokeStyle = '#31456b';
+  ctx.beginPath(); ctx.moveTo(-0.09, 0.44); ctx.lineTo(-0.09 + swing * 0.25, 0.07); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0.09, 0.44); ctx.lineTo(0.09 - swing * 0.25, 0.07); ctx.stroke();
+
+  ctx.fillStyle = '#f4f7fb';
+  ctx.beginPath(); ctx.ellipse(-0.09 + swing * 0.25, 0.045, 0.115, 0.062, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0.09 - swing * 0.25, 0.045, 0.115, 0.062, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#d7e0ee';
+  ctx.beginPath(); ctx.ellipse(-0.09 + swing * 0.25, 0.012, 0.115, 0.032, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0.09 - swing * 0.25, 0.012, 0.115, 0.032, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#2c3e5c'; rr(ctx, -0.165, 0.40, 0.33, 0.20, 0.075); ctx.fill();
+  ctx.fillStyle = '#2f80ed'; rr(ctx, -0.185, 0.56, 0.37, 0.31, 0.11); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.20)'; rr(ctx, -0.155, 0.70, 0.31, 0.13, 0.08); ctx.fill();
+  ctx.fillStyle = '#ff9f43'; ctx.fillRect(-0.18, 0.555, 0.36, 0.045);
+
+  ctx.lineWidth = 0.105; ctx.strokeStyle = '#ffd9a8';
+  ctx.beginPath(); ctx.moveTo(-0.185, 0.80); ctx.lineTo(-0.30 - swing * 0.12, 0.62 + swing * 0.12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0.185, 0.80); ctx.lineTo(0.30 + swing * 0.12, 0.62 - swing * 0.12); ctx.stroke();
+
+  ctx.fillStyle = '#e84848';
+  ctx.beginPath(); ctx.arc(-0.30 - swing * 0.12, 0.62 + swing * 0.12, 0.055, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0.30 + swing * 0.12, 0.62 - swing * 0.12, 0.055, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#ffd9a8';
+  ctx.beginPath(); ctx.arc(0, 1.02, 0.205, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-0.205, 1.00, 0.055, 0, Math.PI * 2);
+  ctx.arc(0.205, 1.00, 0.055, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#5b3a1e';
+  ctx.beginPath(); ctx.ellipse(0, 1.115, 0.225, 0.145, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-0.09, 1.055, 0.115, 0.085, 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0.09, 1.055, 0.115, 0.085, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0.06, 1.235, 0.055, 0.095, 0.35, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#22304a'; rr(ctx, -0.215, 0.975, 0.43, 0.155, 0.075); ctx.fill();
+  ctx.fillStyle = '#4fc3f7'; rr(ctx, -0.185, 0.995, 0.37, 0.105, 0.055); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -0.155, 1.035, 0.14, 0.045, 0.022); ctx.fill();
+
+  ctx.strokeStyle = '#b5533c'; ctx.lineWidth = 0.022;
+  ctx.beginPath(); ctx.moveTo(-0.065, 0.935); ctx.quadraticCurveTo(0, 0.885, 0.065, 0.935); ctx.stroke();
+
+  ctx.restore();
+}
+
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky(); drawCity(); drawGround(); drawRoad();
+
+  const items = [];
+  for (const g of G.gates)
+    if (g.z > 2.4 && g.z < Z_FAR + 5) items.push({ z:g.z, type:'gate', data:g });
+  items.push({ z:zPlayer, type:'player', data:null });
+  items.sort((a, b) => b.z - a.z);
+  for (const it of items){
+    if (it.type === 'gate') drawGate(it.data);
+    else drawPlayerObj();
+  }
+  drawFog();
+}
+
+/* =========================================================
+   12. 错题本
+   ========================================================= */
+function openWrongBook(){
+  const list = document.getElementById('wrongList');
+  const countEl = document.getElementById('wbCount');
+  list.innerHTML = '';
+
+  const arr = [];
+  for (const en of wrongBook){
+    const w = WORDS.find(x => x.en === en);
+    if (w) arr.push(w);
+  }
+  arr.sort((a, b) => a.en.localeCompare(b.en));
+
+  countEl.textContent = arr.length
+    ? `共 ${arr.length} 个错词 · 连续答对 3 次可移出错题库`
+    : '';
+
+  if (arr.length === 0){
+    list.innerHTML = '<div class="wb-empty">暂无错题 🎉</div>';
+  } else {
+    for (const w of arr){
+      const st = wrongStats[w.en] || { count:1, streak:0 };
+      const div = document.createElement('div');
+      div.className = 'wrong-item';
+      div.innerHTML = `<span class="en">${w.en}</span>` +
+                      `<span class="zh">${w.zh}<small>×${st.count}</small></span>`;
+      list.appendChild(div);
+    }
+  }
+  document.getElementById('wrongModal').classList.remove('hide');
+}
+
+document.getElementById('wbClose').addEventListener('click', () => {
+  document.getElementById('wrongModal').classList.add('hide');
+});
+document.getElementById('wbBtn').addEventListener('click', openWrongBook);
+document.getElementById('wbClear').addEventListener('click', () => {
+  if (!confirm('确定清空错题本吗？')) return;
+  wrongBook.clear();
+  for (const k in wrongStats) delete wrongStats[k];
+  persistWrongBook();
+  openWrongBook();
+});
+
+/* =========================================================
+   13. 尺寸 / 循环
+   ========================================================= */
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  computeCamera();
+  generateCity();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 220));
+
+let lastT = performance.now();
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt = Math.min((t - lastT) / 1000, 0.05);
+  lastT = t;
+  if (G.running && !paused) update(dt);
+  render();
+}
+
+/* =========================================================
+   14. 启动
+   ========================================================= */
+const $startBtn = document.getElementById('startBtn');
+const $gyroToggle = document.getElementById('gyroToggle');
+const $sensRange  = document.getElementById('sensRange');
+const $voiceToggle = document.getElementById('voiceToggle');
+const $poolSel    = document.getElementById('poolSel');
+
+function refreshStartBtn(){
+  $startBtn.textContent = save.level > 1 ? `继续第 ${save.level} 关` : '开始游戏';
+}
+function syncSettingsUI(){
+  $gyroToggle.checked = !!save.settings.gyro;
+  $sensRange.value = save.settings.sens || 3;
+  $voiceToggle.checked = !!save.settings.voice;
+  $poolSel.value = save.settings.pool || 'j';
+}
+
+$gyroToggle.addEventListener('change', () => { save.settings.gyro = $gyroToggle.checked; persist(); });
+$sensRange.addEventListener('input', () => { save.settings.sens = parseInt($sensRange.value, 10) || 3; persist(); });
+$voiceToggle.addEventListener('change', () => { save.settings.voice = $voiceToggle.checked; persist(); });
+$poolSel.addEventListener('change', () => {
+  save.settings.pool = $poolSel.value;
+  save.level = 1;
+  persist();
+  refreshStartBtn();
+});
+
+$startBtn.addEventListener('click', async () => {
+  ensureAudio();
+  await initGyro();
+  setTimeout(() => {
+    if (!gyroAlive && save.settings.gyro){
+      document.getElementById('warn').textContent =
+        '未检测到陀螺仪，已切换为触屏 / 键盘操作';
+    }
+  }, 1200);
+  startLevel(save.level > 1 ? save.level : 1);
+});
+
+/* 初始化 */
+loadSave();
+loadWrongBook();
+G.bestCombo = save.bestCombo || 0;
+refreshStartBtn();
+syncSettingsUI();
+
+resize();
+requestAnimationFrame(loop);
+drawSky(); drawCity(); drawGround();
+
+})();
+</script>
+
+<!-- ================= PWA：离线缓存 + 桌面图标支持 ================= -->
+<script>
+(function () {
+  'use strict';
+
+  // 1) 阻止双击缩放 / 长按菜单，让全屏体验更接近原生 App
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // 2) 注册 Service Worker（离线可玩）。file:// 本地直开时会自动跳过，不报错。
+  var canSW = 'serviceWorker' in navigator &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+  if (canSW) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 忽略注册失败，游戏照常运行 */ });
+    });
+  }
+
+  // 3) Android/Chrome 安装提示：拦截系统默认弹窗，改为首次进入时静默记录，
+  //    用户点右下角"安装"按钮（由下方逻辑注入）时再触发；iOS 走 Safari 分享菜单。
+  var deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstallTip();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    var tip = document.getElementById('pwaTip');
+    if (tip) tip.parentNode.removeChild(tip);
+  });
+
+  function showInstallTip() {
+    if (document.getElementById('pwaTip')) return;
+    var tip = document.createElement('div');
+    tip.id = 'pwaTip';
+    tip.textContent = '安装到桌面，离线也能玩 ›';
+    tip.style.cssText = [
+      'position:fixed', 'left:50%', 'bottom:calc(104px + env(safe-area-inset-bottom))',
+      'transform:translateX(-50%)', 'z-index:60', 'padding:9px 16px', 'border-radius:999px',
+      'background:linear-gradient(135deg,rgba(45,120,220,.92),rgba(30,80,170,.92))',
+      'color:#eaf4ff', 'font-size:13px', 'font-weight:700', 'letter-spacing:.3px',
+      'box-shadow:0 6px 20px rgba(20,80,180,.45)', 'border:1px solid rgba(150,210,255,.5)',
+      'cursor:pointer', 'white-space:nowrap'
+    ].join(';');
+    tip.addEventListener('click', function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () {
+        deferredPrompt = null;
+        if (tip.parentNode) tip.parentNode.removeChild(tip);
+      });
+    });
+    document.body.appendChild(tip);
+    setTimeout(function () {
+      if (tip.parentNode) tip.style.opacity = '0', tip.style.transition = 'opacity .5s',
+        setTimeout(function () { if (tip.parentNode) tip.parentNode.removeChild(tip); }, 520);
+    }, 12000);
+  }
+})();
+</script>
+</body>
+</html>
