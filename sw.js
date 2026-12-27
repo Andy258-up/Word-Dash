@@ -1,7 +1,7 @@
 /* 单词逃亡 · Service Worker
  * 作用：把游戏所需文件缓存到手机本地，实现"断网也能玩"。
  * 更新游戏后：把下面的 VERSION 数字改大（如 v2），用户下次联网打开即自动更新。 */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'danci-taowang-' + VERSION;
 
 const PRECACHE = [
